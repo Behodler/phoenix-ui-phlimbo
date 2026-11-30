@@ -12,9 +12,11 @@
 // It replaced the Balancer market tab at the Balancer wind-down; it has no route
 // of its own (lives at "/").
 //
+// "Stats" (src/components/vault/stats/) shows Phoenix TVL by category from the
+// static /tvl.json the lambda-tvl Lambda publishes (see docs/TVL_DATA.md).
 // "Forge" (src/components/vault/forge/) is a stack of one-transaction helper
 // tools, deep-linkable at /forge. It sits after NFT.
-export type Tab = "Mint" | "Yield Funnel" | "Stake" | "Testnet Faucet" | "Market" | "NFT" | "Forge" | "Admin";
+export type Tab = "Mint" | "Yield Funnel" | "Stake" | "Testnet Faucet" | "Market" | "NFT" | "Forge" | "Stats" | "Admin";
 
 export interface VaultFormData {
   amount: string;

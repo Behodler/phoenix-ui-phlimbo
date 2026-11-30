@@ -30,6 +30,7 @@ const TAB_HEADING: Record<Tab, string> = {
   Market: 'Market Tab',
   NFT: 'NFT Tab',
   Forge: 'Forge',
+  Stats: 'Stats',
   Admin: 'Admin Tab',
 };
 
@@ -65,6 +66,7 @@ function VaultPageStub() {
         <button onClick={() => handleTabClick('Stake')}>Stake Nav</button>
         <button onClick={() => handleTabClick('NFT')}>NFT Nav</button>
         <button onClick={() => handleTabClick('Forge')}>Forge Nav</button>
+        <button onClick={() => handleTabClick('Stats')}>Stats Nav</button>
       </nav>
     </div>
   );
@@ -86,6 +88,7 @@ function AppRoutesSubtree() {
       <Route path="/staking" element={<VaultPageStub />} />
       <Route path="/nft" element={<VaultPageStub />} />
       <Route path="/forge" element={<VaultPageStub />} />
+      <Route path="/stats" element={<VaultPageStub />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
@@ -257,7 +260,7 @@ describe('Forge tab visibility and routing (story 088)', () => {
     expect(tabs.filter((t) => t === 'Forge')).toHaveLength(1);
     expect(tabs.indexOf('Forge')).toBe(tabs.indexOf('NFT') + 1);
     if (hasAdminAccess) {
-      expect(tabs.indexOf('Forge')).toBe(tabs.indexOf('Admin') - 1);
+      expect(tabs.indexOf('Forge')).toBeLessThan(tabs.indexOf('Admin'));
     } else {
       expect(tabs).not.toContain('Admin');
     }
@@ -265,5 +268,56 @@ describe('Forge tab visibility and routing (story 088)', () => {
 
   it('is excluded from the pre-mount tab list', () => {
     expect(getVaultTabs({ isMounted: false, isMainnet: false, isLocal: true, isSepolia: false, hasAdminAccess: true })).not.toContain('Forge');
+  });
+});
+
+describe('Stats tab visibility and routing (TVL tracker)', () => {
+  const ANVIL = { isMounted: true, isMainnet: false, isLocal: true, isSepolia: false } as const;
+  const MAINNET = { isMounted: true, isMainnet: true, isLocal: false, isSepolia: false } as const;
+
+  it('deep-links /stats to the Stats tab', () => {
+    render(
+      <MemoryRouter initialEntries={['/stats']}>
+        <AppRoutesSubtree />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Stats' })).toBeInTheDocument();
+    expect(screen.getByTestId('current-pathname').textContent).toBe('/stats');
+  });
+
+  it('clicking the Stats tab navigates to /stats', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutesSubtree />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Stats Nav' }));
+
+    expect(screen.getByRole('heading', { name: 'Stats' })).toBeInTheDocument();
+    expect(screen.getByTestId('current-pathname').textContent).toBe('/stats');
+  });
+
+  it('maps /stats <-> Stats in both route tables', () => {
+    expect(PATH_TO_TAB['/stats']).toBe('Stats');
+    expect(TAB_TO_PATH['Stats']).toBe('/stats');
+  });
+
+  it.each([
+    ['Anvil', ANVIL, false],
+    ['Anvil', ANVIL, true],
+    ['mainnet', MAINNET, false],
+    ['mainnet', MAINNET, true],
+  ])('is shown once on %s (admin: %s), directly after Forge, with Admin last', (_name, flags, hasAdminAccess) => {
+    const tabs = getVaultTabs({ ...flags, hasAdminAccess });
+    expect(tabs.filter((t) => t === 'Stats')).toHaveLength(1);
+    expect(tabs.indexOf('Stats')).toBe(tabs.indexOf('Forge') + 1);
+    if (hasAdminAccess) expect(tabs.at(-1)).toBe('Admin');
+  });
+
+  it('is excluded from the pre-mount tab list', () => {
+    expect(getVaultTabs({ isMounted: false, isMainnet: true, isLocal: false, isSepolia: false, hasAdminAccess: false })).not.toContain('Stats');
   });
 });

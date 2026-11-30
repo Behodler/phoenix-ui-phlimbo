@@ -345,6 +345,22 @@ so the row headers can share them.
 _Historical note: NFT Bonfire was an admin-only mock (`SYAHarvester.owner()`-gated, title
 suffixed "- only visible to admins") until the live wiring landed. Do not reinstate the gate._
 
+## The `Stats` tab: TVL from a static file
+
+`src/components/vault/stats/`, routed at `/stats`. Every figure comes from `/tvl.json`, a daily
+mainnet snapshot written by the `phusd-tvl-snapshot` Lambda (`lambda-tvl/`, see
+`docs/TVL_DATA.md`). The tab makes **no chain reads and no third-party requests**: DefiLlama's
+series is fetched by the Lambda and embedded in the file.
+
+- The counting rules live in `lambda-tvl/lib/snapshot.mjs` and its README. Each category is its
+  own line, so nothing is counted twice; the headline is all five and the DefiLlama-comparable
+  figure is minting deposits + Stable Staker.
+- phUSD and Antimatter are priced from their Uniswap pools, never at $1. Never call phUSD a
+  stablecoin on this tab.
+- Protocol-owned liquidity is "protocol-owned", not "locked": UniPoolerV2 and the Uniboost
+  dispatchers have an owner-only `rescueERC20`.
+- `yarn deploy` must keep `--exclude "tvl.json"`, or every UI deploy deletes the live file.
+
 ## Questions?
 
 If unclear about:

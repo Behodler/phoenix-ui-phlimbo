@@ -29,6 +29,7 @@ export default function App() {
           <Route path="/stake-v3" element={<VaultPage />} />
           <Route path="/nft" element={<VaultPage />} />
           <Route path="/forge" element={<VaultPage />} />
+          <Route path="/stats" element={<VaultPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ToastProvider>

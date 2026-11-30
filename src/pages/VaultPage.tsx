@@ -23,6 +23,7 @@ import MarketUniTab from '../components/vault/marketUni/MarketUniTab';
 import NFTListTab, { type NFTSubTab } from '../components/vault/NFTListTab';
 import AntimatterStakeTab from '../components/vault/antimatter/AntimatterStakeTab';
 import ForgeTab from '../components/vault/forge/ForgeTab';
+import StatsTab from '../components/vault/stats/StatsTab';
 import Admin from '../components/vault/Admin';
 import FAQ from '../components/vault/FAQ';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
@@ -797,6 +798,10 @@ export default function VaultPage() {
             ) : activeTab === "Forge" ? (
               <ErrorBoundary>
                 <ForgeTab />
+              </ErrorBoundary>
+            ) : activeTab === "Stats" ? (
+              <ErrorBoundary>
+                <StatsTab />
               </ErrorBoundary>
             ) : null}
           </div>
