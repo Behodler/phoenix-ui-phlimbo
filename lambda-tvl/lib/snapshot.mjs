@@ -6,15 +6,21 @@
 //                 yield strategy (totalBalanceOf), plus any strategy remainder (unclaimed yield)
 //   stableStaker  stables staked in Stable Staker, per client from each strategy, plus the
 //                 stakers' idle balances
-//   staking       phUSD in the phUSD farm (PhlimboV3), at the phUSD market price
-//   phoenixPools  the phUSD/sUSDS and Antimatter/sUSDS Uniswap V2 pools, both sides at market
+//   staking       phUSD in the phUSD farm (every Phlimbo generation), at the phUSD market price
+//   phoenixPools  the phUSD/sUSDS and Antimatter/sUSDS Uniswap V2 pools, both sides at market,
+//                 plus the earlier 50/50 phUSD/sUSDS pool while it held liquidity
 //   tokenPol      the Uniboost LP (EYE, SCX, Flax against WETH), valued as twice the WETH side,
 //                 plus USDC on the dispatchers waiting to be pooled
 // headline = all five; defillamaComparable = minting + stableStaker (DefiLlama's default TVL).
 // Stablecoins (USDC, DOLA, USDe, USDS) are valued at $1. phUSD is NOT: it is priced from its pool.
+//
+// Every strategy, farm and pool that has ever held Phoenix value is read on every run, so a
+// backfilled day counts whatever was live then. Reads of retired contracts are OPTIONAL: they
+// count as zero when they fail and never block a snapshot (see isOptional).
 import {
+  BALANCER_PHUSD_POOL,
   CLIENTS,
-  PHLIMBO_V3,
+  PHLIMBOS,
   PHOENIX_POOLS,
   STRATEGIES,
   TOKENS,
@@ -25,27 +31,47 @@ import {
 
 const ONE = 10n ** 18n;
 
+/** Key of the earlier phUSD/sUSDS pool inside phoenixPools.pools. */
+export const EARLIER_POOL = 'phUSD_sUSDS_earlier';
+
+const RETIRED = new Set(Object.entries(STRATEGIES).filter(([, s]) => s.retired).map(([id]) => id));
+const OLD_FARMS = new Set(Object.keys(PHLIMBOS).filter((name) => name !== 'PhlimboV3'));
+
+/**
+ * A read whose failure is expected and harmless: retired strategies, older farms and the
+ * earlier pool (some are not deployed at a backfilled block, and the pool's vault is paused).
+ */
+export function isOptional(key) {
+  const [kind, id] = key.split('.');
+  if (kind === 'vault' || kind === 'strategy') return RETIRED.has(id);
+  if (kind === 'staking') return OLD_FARMS.has(id);
+  return kind === 'earlier';
+}
+
+/** Distinct stablecoin symbols across all strategies, in config order. */
+const STABLES = [...new Set(Object.values(STRATEGIES).map((s) => s.token))];
+
 /** Every read a snapshot needs, as `{ key, address, functionName, args }`. One multicall. */
 export function buildCalls() {
   const calls = [];
   const add = (key, address, functionName, args = []) => calls.push({ key, address, functionName, args });
 
-  for (const [sym, s] of Object.entries(STRATEGIES)) {
-    add(`vault.${sym}.shares`, s.vault, 'balanceOf', [s.strategy]);
-    add(`vault.${sym}.rate`, s.vault, 'convertToAssets', [ONE]);
+  for (const [id, s] of Object.entries(STRATEGIES)) {
+    if (s.vault) {
+      add(`vault.${id}.shares`, s.vault, 'balanceOf', [s.strategy]);
+      add(`vault.${id}.rate`, s.vault, 'convertToAssets', [ONE]);
+    }
     for (const group of Object.values(CLIENTS)) {
       for (const [name, client] of Object.entries(group)) {
-        add(`strategy.${sym}.${name}`, s.strategy, 'totalBalanceOf', [TOKENS[s.token].address, client]);
+        add(`strategy.${id}.${name}`, s.strategy, 'totalBalanceOf', [TOKENS[s.token].address, client]);
       }
     }
   }
   for (const [name, staker] of Object.entries(CLIENTS.stableStaker)) {
-    for (const sym of Object.keys(STRATEGIES)) {
-      add(`idle.${sym}.${name}`, TOKENS[STRATEGIES[sym].token].address, 'balanceOf', [staker]);
-    }
+    for (const sym of STABLES) add(`idle.${sym}.${name}`, TOKENS[sym].address, 'balanceOf', [staker]);
   }
 
-  add('staking.phUSD', TOKENS.phUSD.address, 'balanceOf', [PHLIMBO_V3]);
+  for (const [name, farm] of Object.entries(PHLIMBOS)) add(`staking.${name}`, TOKENS.phUSD.address, 'balanceOf', [farm]);
   add('sUSDS.rate', TOKENS.sUSDS.address, 'convertToAssets', [ONE]);
 
   for (const [name, p] of Object.entries(PHOENIX_POOLS)) {
@@ -54,6 +80,11 @@ export function buildCalls() {
     add(`pool.${name}.supply`, p.pair, 'totalSupply');
     add(`pool.${name}.pol`, p.pair, 'balanceOf', [UNI_POOLER]);
   }
+
+  const bp = BALANCER_PHUSD_POOL;
+  add('earlier.balances', bp.pool, 'getCurrentLiveBalances');
+  add('earlier.supply', bp.pool, 'totalSupply');
+  bp.poolers.forEach((pooler, i) => add(`earlier.pol${i}`, bp.pool, 'balanceOf', [pooler]));
 
   add('eth.reserves', UNIV2_USDC_WETH, 'getReserves');
   for (const [name, u] of Object.entries(UNIBOOST)) {
@@ -90,22 +121,25 @@ function sides(reserves, token0, mine) {
  */
 export function computeSnapshot(r, at) {
   const partial = [];
+  const miss = (key) => {
+    if (!isOptional(key)) partial.push(key);
+  };
   const big = (key) => {
     const v = r[key];
     if (typeof v === 'bigint') return v;
-    partial.push(key);
+    miss(key);
     return 0n;
   };
   const tuple = (key) => {
     const v = r[key];
     if (Array.isArray(v) && typeof v[0] === 'bigint') return v;
-    partial.push(key);
+    miss(key);
     return [0n, 0n, 0];
   };
   const addr = (key) => {
     const v = r[key];
     if (typeof v === 'string') return v;
-    partial.push(key);
+    miss(key);
     return '0x0000000000000000000000000000000000000000';
   };
 
@@ -117,12 +151,21 @@ export function computeSnapshot(r, at) {
     const mineN = toNum(mine);
     return { mine: mineN, sUSDS: toNum(other), price: mineN > 0 ? (toNum(other) * sUSDSRate) / mineN : 0 };
   };
-  const phUSDPool = pricePoolToken('phUSD_sUSDS');
+  const uniPhUSD = pricePoolToken('phUSD_sUSDS');
   const amPool = pricePoolToken('Antimatter_sUSDS');
+  // The earlier 50/50 pool: getCurrentLiveBalances() is [sUSDS, phUSD], raw, both 18 dp.
+  const eb = r['earlier.balances'];
+  const earlier =
+    Array.isArray(eb) && eb.length >= 2 && typeof eb[0] === 'bigint'
+      ? { sUSDS: toNum(eb[0]), mine: toNum(eb[1]) }
+      : { sUSDS: 0, mine: 0 };
+  earlier.price = earlier.mine > 0 ? (earlier.sUSDS * sUSDSRate) / earlier.mine : 0;
+  // phUSD is priced where most of its liquidity sits that day.
+  const phUSDPrice = (earlier.sUSDS > uniPhUSD.sUSDS ? earlier : uniPhUSD).price;
   const [ethUsdc, ethWeth] = tuple('eth.reserves'); // token0 USDC, token1 WETH
   const ethPrice = ethWeth > 0n ? toNum(ethUsdc, 6) / toNum(ethWeth) : 0;
   const prices = {
-    phUSD: round(phUSDPool.price, 6),
+    phUSD: round(phUSDPrice, 6),
     antimatter: round(amPool.price, 6),
     sUSDS: round(sUSDSRate, 6),
     eth: round(ethPrice, 2),
@@ -131,39 +174,55 @@ export function computeSnapshot(r, at) {
   // ---- minting + stableStaker (vault deposits) ---------------------------------------
   const minting = { usd: 0, tokens: {} };
   const stableStaker = { usd: 0, tokens: {} };
-  for (const [sym, s] of Object.entries(STRATEGIES)) {
+  for (const sym of STABLES) {
+    minting.tokens[sym] = 0;
+    stableStaker.tokens[sym] = 0;
+  }
+  for (const [id, s] of Object.entries(STRATEGIES)) {
     const dec = TOKENS[s.token].decimals;
-    const vaultTotal = toNum(big(`vault.${sym}.shares`)) * toNum(big(`vault.${sym}.rate`), dec);
+    const vaultTotal = s.vault ? toNum(big(`vault.${id}.shares`)) * toNum(big(`vault.${id}.rate`), dec) : 0;
     const sumClients = (group) =>
-      Object.keys(CLIENTS[group]).reduce((acc, name) => acc + toNum(big(`strategy.${sym}.${name}`), dec), 0);
+      Object.keys(CLIENTS[group]).reduce((acc, name) => acc + toNum(big(`strategy.${id}.${name}`), dec), 0);
     const staker = sumClients('stableStaker');
-    const idle = Object.keys(CLIENTS.stableStaker).reduce((acc, name) => acc + toNum(big(`idle.${sym}.${name}`), dec), 0);
     // The minting row takes the vault total less the staker's share, so unharvested yield in the
-    // strategy (which the Yield Funnel sells) is counted once, here.
+    // strategy (which the Yield Funnel sells) is counted once, here. A strategy with no vault
+    // read is counted through its clients only.
     const mint = Math.max(vaultTotal - staker, sumClients('minting'));
-    minting.tokens[sym] = round(mint, 4);
-    stableStaker.tokens[sym] = round(staker + idle, 4);
-    minting.usd += mint;
-    stableStaker.usd += staker + idle;
+    minting.tokens[s.token] += mint;
+    stableStaker.tokens[s.token] += staker;
+  }
+  for (const sym of STABLES) {
+    const dec = TOKENS[sym].decimals;
+    stableStaker.tokens[sym] += Object.keys(CLIENTS.stableStaker).reduce((acc, name) => acc + toNum(big(`idle.${sym}.${name}`), dec), 0);
+    minting.usd += minting.tokens[sym];
+    stableStaker.usd += stableStaker.tokens[sym];
+    minting.tokens[sym] = round(minting.tokens[sym], 4);
+    stableStaker.tokens[sym] = round(stableStaker.tokens[sym], 4);
   }
 
   // ---- staking ------------------------------------------------------------------------
-  const stakedPhUSD = toNum(big('staking.phUSD'));
+  const stakedPhUSD = Object.keys(PHLIMBOS).reduce((acc, name) => acc + toNum(big(`staking.${name}`)), 0);
   const staking = { usd: stakedPhUSD * prices.phUSD, tokens: { phUSD: round(stakedPhUSD, 4) } };
 
   // ---- Phoenix pools --------------------------------------------------------------------
   const phoenixPools = { usd: 0, protocolOwnedUsd: 0, pools: {} };
-  for (const [name, pool] of [['phUSD_sUSDS', phUSDPool], ['Antimatter_sUSDS', amPool]]) {
+  const addPool = (name, pool, token, share) => {
     const usd = 2 * pool.sUSDS * sUSDSRate; // both sides are worth the same at the pool price
-    const supply = big(`pool.${name}.supply`);
-    const share = supply > 0n ? Number((big(`pool.${name}.pol`) * 1_000_000n) / supply) / 1_000_000 : 0;
     phoenixPools.pools[name] = {
       usd: round(usd),
       protocolOwnedShare: round(share, 4),
-      tokens: { [PHOENIX_POOLS[name].token]: round(pool.mine, 4), sUSDS: round(pool.sUSDS, 4) },
+      tokens: { [token]: round(pool.mine, 4), sUSDS: round(pool.sUSDS, 4) },
     };
     phoenixPools.usd += usd;
     phoenixPools.protocolOwnedUsd += usd * share;
+  };
+  const shareOf = (owned, supply) => (supply > 0n ? Number((owned * 1_000_000n) / supply) / 1_000_000 : 0);
+  for (const [name, pool] of [['phUSD_sUSDS', uniPhUSD], ['Antimatter_sUSDS', amPool]]) {
+    addPool(name, pool, PHOENIX_POOLS[name].token, shareOf(big(`pool.${name}.pol`), big(`pool.${name}.supply`)));
+  }
+  if (earlier.sUSDS > 0) {
+    const owned = BALANCER_PHUSD_POOL.poolers.reduce((acc, _, i) => acc + big(`earlier.pol${i}`), 0n);
+    addPool(EARLIER_POOL, earlier, 'phUSD', Math.min(1, shareOf(owned, big('earlier.supply'))));
   }
 
   // ---- Uniboost protocol-owned liquidity ------------------------------------------------

@@ -77,7 +77,7 @@ describe('runTvl', () => {
 
   it('skips the live snapshot when any read fails, but still refreshes DefiLlama', async () => {
     const store = memStore();
-    const out = await run(store, fakeChain({ fail: ['staking.phUSD'] }));
+    const out = await run(store, fakeChain({ fail: ['staking.PhlimboV3'] }));
     expect(out.live.skipped).toBe(true);
     expect(store.get().days).toHaveLength(0);
     expect(store.get().defillama).toHaveLength(1);
@@ -87,7 +87,7 @@ describe('runTvl', () => {
     const store = memStore();
     const out = await runTvl({
       store,
-      chain: fakeChain({ fail: ['staking.phUSD'] }),
+      chain: fakeChain({ fail: ['staking.PhlimboV3'] }),
       fetchDefillama: async () => {
         throw new Error('down');
       },
@@ -96,6 +96,13 @@ describe('runTvl', () => {
     });
     expect(out.written).toBe(false);
     expect(store.write).not.toHaveBeenCalled();
+  });
+
+  it('does not let a failed read of a retired contract block the live snapshot', async () => {
+    const store = memStore();
+    const out = await run(store, fakeChain({ fail: ['staking.PhlimboV1', 'earlier.balances', 'vault.DOLA_v2.rate'] }));
+    expect(out.live.date).toBe('2026-11-30');
+    expect(store.get().days[0].partial).toBeUndefined();
   });
 
   it('keeps the previous DefiLlama series when the fetch fails', async () => {
@@ -122,13 +129,13 @@ describe('runTvl', () => {
   it('backfills past days at the end of each UTC day, never before the floor or today', async () => {
     const store = memStore();
     const chain = fakeChain();
-    const out = await run(store, chain, { event: { backfill: { from: '2026-10-20', to: '2026-11-30' } } });
+    const out = await run(store, chain, { event: { backfill: { from: '2026-04-20', to: '2026-11-30' } } });
     const dates = store.get().days.map((d) => d.date);
-    expect(dates[0]).toBe('2026-10-23');
+    expect(dates[0]).toBe('2026-05-03');
     expect(dates.at(-1)).toBe('2026-11-30');
-    expect(dates).toHaveLength(39); // 23 Oct .. 29 Nov backfilled, 30 Nov live
-    expect(out.backfilled).toHaveLength(38);
-    expect(chain.blockAtOrBefore).toHaveBeenCalledWith(Date.parse('2026-10-23T23:59:59Z') / 1000);
+    expect(dates).toHaveLength(212); // 3 May .. 29 Nov backfilled, 30 Nov live
+    expect(out.backfilled).toHaveLength(211);
+    expect(chain.blockAtOrBefore).toHaveBeenCalledWith(Date.parse('2026-05-03T23:59:59Z') / 1000);
   });
 
   it('skips backfill days the RPC cannot serve (not an archive node)', async () => {

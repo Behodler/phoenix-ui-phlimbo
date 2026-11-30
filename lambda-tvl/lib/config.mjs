@@ -24,23 +24,26 @@ export const TOKENS = {
   WETH: { address: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2', decimals: 18 },
 };
 
-/** The three ERC4626 yield strategies (the Yield Funnel's vaults) and the vault each holds. */
+/**
+ * Every yield strategy that has held Phoenix deposits since May 2026, current ones first. A
+ * strategy that is retired, or not yet deployed at a backfilled block, simply reads 0. `vault`
+ * is the ERC4626 it holds (its `vault()` getter); the oldest strategies staked their vault
+ * shares elsewhere, so they have none and are read through their clients only.
+ * Provenance: phase-2-staging mainnet-addresses.ts and its history (stories 049, 055, 092),
+ * with each strategy's `vault()` and clients read on-chain on 2026-11-30.
+ */
 export const STRATEGIES = {
-  USDC: {
-    strategy: '0xaFDf8DeA96a0F37Aae4869f813901bf73a3eAB83',
-    vault: '0xa7569A44f348d3D70d8ad5889e50F78E33d80D35', // autoUSD, asset USDC
-    token: 'USDC',
-  },
-  DOLA: {
-    strategy: '0x981c7BE1460c7C8Cb40B8EB5908B29510Ae0B7EE',
-    vault: '0xb45ad160634c528Cc3D2926d9807104FA3157305', // sDOLA, asset DOLA
-    token: 'DOLA',
-  },
-  USDe: {
-    strategy: '0xaC2e5936Eca286eC364d4D5Bcca33145fBe57f95',
-    vault: '0x9D39A5DE30e57443BfF2A8307A4256c8797A3497', // sUSDe, asset USDe
-    token: 'USDe',
-  },
+  USDC: { token: 'USDC', strategy: '0xaFDf8DeA96a0F37Aae4869f813901bf73a3eAB83', vault: '0xa7569A44f348d3D70d8ad5889e50F78E33d80D35' }, // autoUSD
+  DOLA: { token: 'DOLA', strategy: '0x981c7BE1460c7C8Cb40B8EB5908B29510Ae0B7EE', vault: '0xb45ad160634c528Cc3D2926d9807104FA3157305' }, // sDOLA
+  USDe: { token: 'USDe', strategy: '0xaC2e5936Eca286eC364d4D5Bcca33145fBe57f95', vault: '0x9D39A5DE30e57443BfF2A8307A4256c8797A3497' }, // sUSDe
+  // ---- retired ----
+  DOLA_autoDOLA: { token: 'DOLA', strategy: '0x1760E05356Ec1FBBA159C730781dCfB9920524e2', vault: '0x79eB84B5E30Ef2481c8f00fD0Aa7aAd6Ac0AA54d', retired: true }, // 2026-06-10 .. 09-24
+  DOLA_v2: { token: 'DOLA', strategy: '0xE7aEC21BF6420FF483107adCB9360C4b31d69D78', vault: '0x79eB84B5E30Ef2481c8f00fD0Aa7aAd6Ac0AA54d', retired: true }, // .. 2026-06-10
+  DOLA_v1: { token: 'DOLA', strategy: '0x5cBAd8c3a18F37BC829e319533927a57d2BC99a4', retired: true },
+  DOLA_v0: { token: 'DOLA', strategy: '0x01d34d7EF3988C5b981ee06bF0Ba4485Bd8eA20C', retired: true },
+  USDC_v1: { token: 'USDC', strategy: '0x8b4A75290A1C4935eC1dfd990374AC4BD4D33952', vault: '0xa7569A44f348d3D70d8ad5889e50F78E33d80D35', retired: true }, // .. 2026-06-10
+  USDC_v0: { token: 'USDC', strategy: '0xf5F91E8240a0320CAC40b799B25F944a61090E5B', retired: true },
+  USDe_v0: { token: 'USDe', strategy: '0xFc629bC5F6339F77635f4F656FBb114A31F7bCB3', vault: '0x9D39A5DE30e57443BfF2A8307A4256c8797A3497', retired: true }, // .. 2026-06-10
 };
 
 /**
@@ -58,8 +61,30 @@ export const CLIENTS = {
   },
 };
 
-/** phUSD staked in the phUSD farm. */
-export const PHLIMBO_V3 = '0x8D3A8E3ba43DEb8C7e2110DF437a92243523b6ca';
+/** The phUSD farm, every generation (V1 until 2026-05-22, V2 until the V3 cutover, V3 now). */
+export const PHLIMBOS = {
+  PhlimboV3: '0x8D3A8E3ba43DEb8C7e2110DF437a92243523b6ca',
+  PhlimboV2: '0x6084a02C2Ac0127ddF1e617De257c61480A2AeE0',
+  PhlimboV1: '0x3984eBC84d45a889dDAc595d13dc0aC2E54819F4',
+};
+
+/**
+ * The phUSD/sUSDS 50/50 Balancer V3 weighted pool that held phUSD liquidity from 2026-05-02
+ * until the move to Uniswap (2026-10-23 .. 10-30). Read for backfill; it is empty now.
+ * `getCurrentLiveBalances()` returns raw balances [sUSDS, phUSD] (no rate provider; both 18 dp).
+ * `poolers` are every index-4 BalancerPooler that held its BPT (protocol-owned share).
+ */
+export const BALANCER_PHUSD_POOL = {
+  pool: '0x642BB6860b4776CC10b26B8f361Fd139E7f0db04',
+  poolers: [
+    '0x7f6874332c4629429d70D15f685A8230323F11F1',
+    '0x26f89f4b46eb164303985795ee20b15bb1edb38a',
+    '0x4da153dc02bb084528d10335759f2c4447e6f73d',
+    '0x6e957842afbcd01ce9db296d173f39134b362771',
+    '0x7f74388bc970de5e2822036a1ad06fccd156786b',
+    '0xC2d1a82C66Fd535ae218b59F77a1B716919a46C3',
+  ],
+};
 
 /** The protocol's LP holder for the two Phoenix Uniswap V2 pools (UniPoolerV2, NFT index 4). */
 export const UNI_POOLER = '0x56997ea45091CBc01DB8a09E60DEDB8b3706a3D2';
@@ -76,9 +101,9 @@ export const PHOENIX_POOLS = {
  * liquidity. It is NOT locked: the dispatcher owner can move it with rescueERC20.
  */
 export const UNIBOOST = {
-  EYE: { dispatcher: '0x9cd4E3EB3B519C925a0000239990E27F9019f3B3', pair: '0x54965801946d768b395864019903AEF8b5b63bb3' },
-  SCX: { dispatcher: '0x665919d494b4294C643e4f3FA96EaC729b943585', pair: '0x319EAD06eB01E808C80c7eB9bd77C5d8d163AddB' },
-  Flax: { dispatcher: '0xBda3314052Ae46b912F22B6202F2c66641eEd183', pair: '0x6dF6B57FB7C35d7c71395F77cb08b82A62635E19' },
+  EYE: { dispatcher: '0x9cd4E3EB3B519C925a0000239990E27F9019f3B3', pair: '0x54965801946d768b395864019903aEF8B5b63BB3' },
+  SCX: { dispatcher: '0x665919d494b4294C643e4f3FA96EaC729b943585', pair: '0x319eAd06eb01E808C80c7eb9bd77C5d8d163AddB' },
+  Flax: { dispatcher: '0xBda3314052Ae46b912F22B6202F2c66641eEd183', pair: '0x6dF6B57FB7c35D7C71395F77cb08b82A62635e19' },
 };
 
 /** Uniswap V2 USDC/WETH, used only to price ETH (token0 USDC, token1 WETH). */
@@ -91,11 +116,11 @@ export const DEFAULT_RPC_URLS = [
 ];
 
 /**
- * Earliest day a backfill may write. Before 2026-10-23 the phUSD pool was on Balancer and the
- * strategy set was different, so these addresses would under-count. History before this date
- * comes from DefiLlama in the UI.
+ * Earliest day a backfill may write: the day after the phUSD liquidity moved into the 50/50
+ * Balancer pool (2026-05-02). Before that it sat in a Gyro E-CLP pool whose phUSD price cannot
+ * be read as simply, so those days are left out rather than guessed.
  */
-export const BACKFILL_FLOOR = '2026-10-23';
+export const BACKFILL_FLOOR = '2026-05-03';
 
 export const RESERVE_MS = 30_000;
 
@@ -111,6 +136,7 @@ export const ABI = [
     inputs: [],
     outputs: [{ type: 'uint112' }, { type: 'uint112' }, { type: 'uint32' }],
   },
+  { type: 'function', name: 'getCurrentLiveBalances', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256[]' }] },
   {
     type: 'function',
     name: 'totalBalanceOf',

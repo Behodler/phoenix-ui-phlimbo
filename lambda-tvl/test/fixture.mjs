@@ -2,11 +2,25 @@
 // buildCalls() keys them. Every key buildCalls() produces is present, so a snapshot built from
 // this fixture has no `partial` list. Values not worth pinning precisely (dust, the non-WETH
 // side of the Uniboost pairs, the ETH price pair) are rounded but realistic.
-import { TOKENS } from '../lib/config.mjs';
+import { BALANCER_PHUSD_POOL, CLIENTS, STRATEGIES, TOKENS } from '../lib/config.mjs';
 
 const EYE = '0x155ff1A85F440EE0A382eA949f24CE4E0b751c65';
 const SCX = '0x1B8568FbB47708E9E9D31Ff303254f748805bF21';
 const FLAX = '0x0cf758D4303295C43CD95e1232f0101ADb3DA9E8';
+
+/** Zero reads for every retired strategy (they were all drained into the current ones). */
+function retiredReads() {
+  const out = {};
+  for (const [id, s] of Object.entries(STRATEGIES)) {
+    if (!s.retired) continue;
+    if (s.vault) {
+      out[`vault.${id}.shares`] = 0n;
+      out[`vault.${id}.rate`] = 10n ** 18n;
+    }
+    for (const group of Object.values(CLIENTS)) for (const name of Object.keys(group)) out[`strategy.${id}.${name}`] = 0n;
+  }
+  return out;
+}
 
 export const FIXTURE = {
   // ---- vaults held by each strategy, and their share price ------------------------------
@@ -37,7 +51,9 @@ export const FIXTURE = {
   'idle.USDe.StableStakerV2': 7696189901505925788n,
   'idle.USDe.StableStakerV1': 50815810653285321924n,
   // ---- phUSD farm + sUSDS ------------------------------------------------------------------
-  'staking.phUSD': 17252614462752605249341n,
+  'staking.PhlimboV3': 17252614462752605249341n,
+  'staking.PhlimboV2': 0n,
+  'staking.PhlimboV1': 0n,
   'sUSDS.rate': 1118135387226004724n,
   // ---- Phoenix Uniswap V2 pools ------------------------------------------------------------
   'pool.phUSD_sUSDS.reserves': [27973430201173085391536n, 36072709429688048004439n, 1764500000],
@@ -48,6 +64,12 @@ export const FIXTURE = {
   'pool.Antimatter_sUSDS.token0': TOKENS.Antimatter.address,
   'pool.Antimatter_sUSDS.supply': 2259432789466222880574n,
   'pool.Antimatter_sUSDS.pol': 2259432789466222879574n,
+  // ---- the earlier 50/50 phUSD/sUSDS pool: empty since the move to Uniswap -----------------
+  'earlier.balances': [0n, 0n],
+  'earlier.supply': 0n,
+  ...Object.fromEntries(BALANCER_PHUSD_POOL.poolers.map((_, i) => [`earlier.pol${i}`, 0n])),
+  // ---- retired strategies: emptied by their migrations ------------------------------------
+  ...retiredReads(),
   // ---- ETH price (USDC/WETH, token0 USDC): 1,651.79 USDC per WETH ----------------------------
   'eth.reserves': [16517900000000n, 10000000000000000000000n, 1764500000],
   // ---- Uniboost pairs (target token vs WETH; WETH is token1 in all three) -------------------

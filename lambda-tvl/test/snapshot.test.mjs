@@ -1,7 +1,8 @@
 // @vitest-environment node
+import { encodeFunctionData } from 'viem';
 import { describe, expect, it } from 'vitest';
-import { CLIENTS, PHOENIX_POOLS, STRATEGIES, TOKENS, UNIBOOST } from '../lib/config.mjs';
-import { buildCalls, computeSnapshot } from '../lib/snapshot.mjs';
+import { ABI, CLIENTS, PHOENIX_POOLS, STRATEGIES, TOKENS, UNIBOOST } from '../lib/config.mjs';
+import { EARLIER_POOL, buildCalls, computeSnapshot, isOptional } from '../lib/snapshot.mjs';
 import { AT, FIXTURE } from './fixture.mjs';
 
 const WETH = TOKENS.WETH.address;
@@ -19,6 +20,13 @@ describe('buildCalls', () => {
     expect(strategyReads).toHaveLength(Object.keys(STRATEGIES).length * clientCount);
     for (const name of Object.keys(PHOENIX_POOLS)) expect(keys.has(`pool.${name}.pol`)).toBe(true);
     for (const name of Object.keys(UNIBOOST)) expect(keys.has(`uniboost.${name}.lp`)).toBe(true);
+  });
+
+  it('encodes every call (a mis-checksummed address would make viem throw on the whole multicall)', () => {
+    for (const c of buildCalls()) {
+      expect(() => encodeFunctionData({ abi: ABI, functionName: c.functionName, args: c.args }), c.key).not.toThrow();
+      expect(() => encodeFunctionData({ abi: ABI, functionName: 'balanceOf', args: [c.address] }), c.key).not.toThrow();
+    }
   });
 
   it('matches the fixture key set exactly', () => {
@@ -107,12 +115,12 @@ describe('computeSnapshot edge cases', () => {
   });
 
   it('counts a failed read as zero and lists it in partial', () => {
-    const r = { ...FIXTURE, 'staking.phUSD': null };
+    const r = { ...FIXTURE, 'staking.PhlimboV3': null };
     delete r['uniboost.SCX.lp'];
     const snap = computeSnapshot(r, AT);
     expect(snap.categories.staking.usd).toBe(0);
     expect(snap.categories.tokenPol.pools.SCX.usd).toBe(0);
-    expect(snap.partial).toEqual(['staking.phUSD', 'uniboost.SCX.lp']);
+    expect(snap.partial).toEqual(['staking.PhlimboV3', 'uniboost.SCX.lp']);
   });
 
   it('never lets the minting row fall below the minters own balances', () => {
@@ -128,5 +136,64 @@ describe('computeSnapshot edge cases', () => {
     const snap = computeSnapshot(r, AT);
     expect(snap.prices.phUSD).toBe(0);
     expect(snap.categories.staking.usd).toBe(0);
+  });
+});
+
+describe('history: retired contracts and the earlier pool', () => {
+  it('treats only retired contracts and the earlier pool as optional', () => {
+    expect(isOptional('strategy.DOLA_autoDOLA.PhusdStableMinter')).toBe(true);
+    expect(isOptional('vault.USDe_v0.shares')).toBe(true);
+    expect(isOptional('staking.PhlimboV1')).toBe(true);
+    expect(isOptional('earlier.balances')).toBe(true);
+    expect(isOptional('strategy.DOLA.PhusdStableMinter')).toBe(false);
+    expect(isOptional('staking.PhlimboV3')).toBe(false);
+    expect(isOptional('pool.phUSD_sUSDS.reserves')).toBe(false);
+  });
+
+  it('a failed optional read counts as zero but is not listed in partial', () => {
+    const snap = computeSnapshot({ ...FIXTURE, 'staking.PhlimboV1': null, 'earlier.balances': null }, AT);
+    expect(snap.partial).toBeUndefined();
+    expect(snap.categories.staking.tokens.phUSD).toBeCloseTo(17252.61, 1);
+  });
+
+  it('adds retired strategies and older farms to the same token rows', () => {
+    const r = {
+      ...FIXTURE,
+      'strategy.DOLA_v1.LegacyPhusdStableMinter': 1000n * 10n ** 18n, // no vault: clients only
+      'vault.USDC_v1.shares': 500n * 10n ** 18n,
+      'vault.USDC_v1.rate': 1_000_000n, // 1 USDC per share
+      'strategy.USDC_v1.StableStakerV1': 100_000_000n, // 100 USDC of it is staked
+      'staking.PhlimboV1': 2000n * 10n ** 18n,
+    };
+    const base = computeSnapshot(FIXTURE, AT).categories;
+    const c = computeSnapshot(r, AT).categories;
+    expect(c.minting.tokens.DOLA - base.minting.tokens.DOLA).toBeCloseTo(1000, 3);
+    expect(c.minting.tokens.USDC - base.minting.tokens.USDC).toBeCloseTo(400, 3);
+    expect(c.stableStaker.tokens.USDC - base.stableStaker.tokens.USDC).toBeCloseTo(100, 3);
+    expect(c.staking.tokens.phUSD - base.staking.tokens.phUSD).toBeCloseTo(2000, 3);
+  });
+
+  it('leaves the earlier pool out while it is empty', () => {
+    expect(computeSnapshot(FIXTURE, AT).categories.phoenixPools.pools[EARLIER_POOL]).toBeUndefined();
+  });
+
+  it('counts the earlier pool in full, with its protocol-owned share, and prices phUSD there when it is deeper', () => {
+    // A September-like day: 20k sUSDS against 24k phUSD in the earlier pool, the Uniswap pair empty.
+    const r = {
+      ...FIXTURE,
+      'pool.phUSD_sUSDS.reserves': [0n, 0n, 0],
+      'earlier.balances': [20_000n * 10n ** 18n, 24_000n * 10n ** 18n],
+      'earlier.supply': 30_000n * 10n ** 18n,
+      'earlier.pol0': 15_000n * 10n ** 18n,
+      'earlier.pol1': 3_000n * 10n ** 18n,
+    };
+    const snap = computeSnapshot(r, AT);
+    const rate = Number(FIXTURE['sUSDS.rate']) / 1e18;
+    const pool = snap.categories.phoenixPools.pools[EARLIER_POOL];
+    expect(pool.usd).toBeCloseTo(2 * 20_000 * rate, 1);
+    expect(pool.protocolOwnedShare).toBeCloseTo(0.6, 4);
+    expect(pool.tokens).toEqual({ phUSD: 24_000, sUSDS: 20_000 });
+    expect(snap.prices.phUSD).toBeCloseTo((20_000 * rate) / 24_000, 5);
+    expect(snap.partial).toBeUndefined();
   });
 });

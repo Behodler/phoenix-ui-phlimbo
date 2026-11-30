@@ -6,7 +6,7 @@
 // `days` holds one snapshot per UTC day, sorted by date. A later run on the same day replaces
 // that day's snapshot (the latest reading wins). Days are never removed.
 import { BACKFILL_FLOOR, CHAIN_ID, RESERVE_MS, SCHEMA_VERSION } from './config.mjs';
-import { buildCalls, computeSnapshot } from './snapshot.mjs';
+import { buildCalls, computeSnapshot, isOptional } from './snapshot.mjs';
 
 const DAY = 86_400;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -58,9 +58,10 @@ export function dateRange(from, to) {
   return out;
 }
 
-// A backfilled day is only kept if the vault reads succeeded: if they fail, the RPC is not an
-// archive node for that block and the whole day would be garbage.
-const CORE_KEYS = (keys) => keys.filter((k) => k.startsWith('vault.') || k === 'sUSDS.rate');
+// A backfilled day is only kept if these reads succeeded. Both contracts have existed since
+// long before Phoenix, so a failure means the RPC is not an archive node for that block and
+// the whole day would be garbage.
+const ARCHIVE_CANARIES = ['sUSDS.rate', 'eth.reserves'];
 
 /**
  * @param store   { read(): Promise<object|null>  (null ONLY when the object does not exist)
@@ -87,10 +88,13 @@ export async function runTvl({
   const calls = buildCalls();
   const summary = { live: null, backfilled: [], skipped: [], defillama: 'kept' };
 
-  // 1. Today's snapshot. Strict: any failed read aborts the snapshot (the next run retries).
+  // 1. Today's snapshot. Strict: any failed read of a live contract aborts the snapshot (the
+  //    next run retries). Reads of retired contracts are optional and count as zero.
   const at = await chain.latestBlock();
   const results = await chain.read(calls, at.block);
-  const failed = calls.map((c) => c.key).filter((k) => results[k] === null || results[k] === undefined);
+  const failed = calls
+    .map((c) => c.key)
+    .filter((k) => !isOptional(k) && (results[k] === null || results[k] === undefined));
   if (failed.length) {
     log(`live snapshot skipped, ${failed.length} reads failed: ${failed.slice(0, 5).join(', ')}`);
     summary.live = { skipped: true, failed: failed.length };
@@ -106,7 +110,6 @@ export async function runTvl({
     const today = now().toISOString().slice(0, 10);
     const { from = BACKFILL_FLOOR, to = today, overwrite = false } = event.backfill;
     const have = new Set(doc.days.map((d) => d.date));
-    const core = CORE_KEYS(calls.map((c) => c.key));
     for (const date of dateRange(from < BACKFILL_FLOOR ? BACKFILL_FLOOR : from, to)) {
       if (date >= today) continue; // today is the live snapshot's
       if (have.has(date) && !overwrite) continue;
@@ -118,8 +121,8 @@ export async function runTvl({
       const endOfDay = Date.parse(`${date}T00:00:00Z`) / 1000 + DAY - 1;
       const blk = await chain.blockAtOrBefore(endOfDay);
       const res = await chain.read(calls, blk.block);
-      if (core.some((k) => res[k] === null || res[k] === undefined)) {
-        log(`backfill ${date}: vault reads failed at block ${blk.block} (archive RPC needed); skipped`);
+      if (ARCHIVE_CANARIES.some((k) => res[k] === null || res[k] === undefined)) {
+        log(`backfill ${date}: base reads failed at block ${blk.block} (archive RPC needed); skipped`);
         summary.skipped.push(date);
         continue;
       }
