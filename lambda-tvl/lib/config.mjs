@@ -30,7 +30,9 @@ export const TOKENS = {
  * is the ERC4626 it holds (its `vault()` getter); the oldest strategies staked their vault
  * shares elsewhere, so they have none and are read through their clients only.
  * Provenance: phase-2-staging mainnet-addresses.ts and its history (stories 049, 055, 092),
- * with each strategy's `vault()` and clients read on-chain on 2026-11-30.
+ * with each strategy's `vault()` and clients read on-chain on 2026-11-30. The two `_jun`
+ * strategies held the DOLA and USDC deposits for a week during the June migration (traced from
+ * the old strategies' Transfer logs); they hold vault shares directly, so their clients read 0.
  */
 export const STRATEGIES = {
   USDC: { token: 'USDC', strategy: '0xaFDf8DeA96a0F37Aae4869f813901bf73a3eAB83', vault: '0xa7569A44f348d3D70d8ad5889e50F78E33d80D35' }, // autoUSD
@@ -39,9 +41,11 @@ export const STRATEGIES = {
   // ---- retired ----
   DOLA_autoDOLA: { token: 'DOLA', strategy: '0x1760E05356Ec1FBBA159C730781dCfB9920524e2', vault: '0x79eB84B5E30Ef2481c8f00fD0Aa7aAd6Ac0AA54d', retired: true }, // 2026-06-10 .. 09-24
   DOLA_v2: { token: 'DOLA', strategy: '0xE7aEC21BF6420FF483107adCB9360C4b31d69D78', vault: '0x79eB84B5E30Ef2481c8f00fD0Aa7aAd6Ac0AA54d', retired: true }, // .. 2026-06-10
+  DOLA_jun: { token: 'DOLA', strategy: '0x90ce274b20A2aF4265152B369d09ce6E6Dc177F9', vault: '0x79eB84B5E30Ef2481c8f00fD0Aa7aAd6Ac0AA54d', retired: true }, // 2026-06-09 .. 06-16, migration staging
   DOLA_v1: { token: 'DOLA', strategy: '0x5cBAd8c3a18F37BC829e319533927a57d2BC99a4', retired: true },
   DOLA_v0: { token: 'DOLA', strategy: '0x01d34d7EF3988C5b981ee06bF0Ba4485Bd8eA20C', retired: true },
   USDC_v1: { token: 'USDC', strategy: '0x8b4A75290A1C4935eC1dfd990374AC4BD4D33952', vault: '0xa7569A44f348d3D70d8ad5889e50F78E33d80D35', retired: true }, // .. 2026-06-10
+  USDC_jun: { token: 'USDC', strategy: '0x90af002Ee537Ad5C2c9817Ebd4EF22B2e8952470', vault: '0xa7569A44f348d3D70d8ad5889e50F78E33d80D35', retired: true }, // 2026-06-09 .. 06-16, migration staging
   USDC_v0: { token: 'USDC', strategy: '0xf5F91E8240a0320CAC40b799B25F944a61090E5B', retired: true },
   USDe_v0: { token: 'USDe', strategy: '0xFc629bC5F6339F77635f4F656FBb114A31F7bCB3', vault: '0x9D39A5DE30e57443BfF2A8307A4256c8797A3497', retired: true }, // .. 2026-06-10
 };
