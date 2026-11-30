@@ -42,7 +42,9 @@ live snapshot.
 Checked on 2026-11-30 against archive reads at the last block of each day: the
 DefiLlama-comparable figure matches DefiLlama's own series within ~$250 on 20 May, 1 Jun, 30 Sep
 and 15 Nov. Between 17 Jun and 23 Sep DefiLlama under-counts by ~$15k because its adapter did not
-list the autoDOLA strategy; the snapshot reads it.
+list the autoDOLA strategy; the snapshot reads it. One day reads low on purpose: at the end of
+9 Jun the operator was holding the deposits in transit between strategies, so minting deposits
+read $0 for that day only.
 
 Addresses and their provenance are in `lib/config.mjs`. The Lambda cannot import the UI's
 `ContractAddresses`, so they are pinned there; re-check them when phase-2-staging's
