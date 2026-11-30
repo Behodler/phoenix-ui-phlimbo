@@ -41,7 +41,7 @@ describe('StatsTab', () => {
     render(<StatsTab />);
     expect(screen.getByTestId('tvl-headline').textContent).toBe('$128,245');
     expect(screen.getByTestId('tvl-comparable').textContent).toBe('$42,701');
-    for (const label of ['Minting deposits', 'Stable Staker', 'Staked phUSD', 'Uniswap pools', 'Partner-token liquidity']) {
+    for (const label of ['Minting deposits', 'Stable Staker', 'Staked phUSD', 'Uniswap pools', 'Protocol token liquidity']) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByText(/63.9% protocol-owned/)).toBeInTheDocument();
@@ -55,16 +55,28 @@ describe('StatsTab', () => {
     expect(container.textContent).toMatch(/not locked forever/);
   });
 
-  it('falls back to the DefiLlama line until there are two days of snapshots', () => {
+  it('extends the category chart back to launch with DefiLlama points before the first snapshot', () => {
     const llama = [
       { date: '2026-06-01', usd: 20000 },
       { date: '2026-11-29', usd: 42000 },
     ];
     mockUseTvl.mockReturnValue({ tvl: doc([TODAY], llama), isLoading: false, isUnavailable: false });
     render(<StatsTab />);
-    expect(screen.getByRole('img', { name: 'DefiLlama TVL' })).toBeInTheDocument();
-    expect(screen.queryByRole('tablist', { name: 'Chart view' })).toBeNull();
+    expect(screen.getByRole('img', { name: /by category/ })).toBeInTheDocument();
+    expect(screen.getByText(/Full breakdown from 30 Nov/)).toBeInTheDocument();
+    expect(screen.getByText(/deposits as DefiLlama lists them/)).toBeInTheDocument();
   });
+
+  it('falls back to the DefiLlama line when there is no earlier series and one snapshot', () => {
+    const llama = [
+      { date: '2026-11-30', usd: 42000 },
+      { date: '2026-12-01', usd: 42500 },
+    ];
+    mockUseTvl.mockReturnValue({ tvl: doc([TODAY], llama), isLoading: false, isUnavailable: false });
+    render(<StatsTab />);
+    expect(screen.getByRole('img', { name: 'DefiLlama TVL' })).toBeInTheDocument();
+  });
+
 
   it('shows the stacked chart and lets the visitor switch to the DefiLlama view', async () => {
     const user = userEvent.setup();

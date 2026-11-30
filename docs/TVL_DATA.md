@@ -15,7 +15,7 @@ that the UI fetches at a root-relative path.
 
 What is counted, and why, is in [`lambda-tvl/README.md`](../lambda-tvl/README.md). In short:
 the headline is minting deposits + Stable Staker + staked phUSD + the two Uniswap pools (in
-full) + the Uniboost partner-token LP, each on its own line. The DefiLlama-comparable figure is
+full) + the Uniboost protocol token LP (EYE, SCX, Flax), each on its own line. The DefiLlama-comparable figure is
 minting deposits + Stable Staker. phUSD and Antimatter are priced from their Uniswap pools,
 never at $1.
 

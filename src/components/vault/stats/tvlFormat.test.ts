@@ -45,3 +45,20 @@ describe('tvlFormat', () => {
     expect(changePct(0, 110)).toBeNull();
   });
 });
+
+describe('earlyPoints', () => {
+  it('puts DefiLlama points before the first snapshot in the bottom layer only', async () => {
+    const { earlyPoints } = await import('./tvlFormat');
+    const pts = earlyPoints(
+      [
+        { date: '2026-10-01', usd: 30000 },
+        { date: '2026-10-23', usd: 40000 },
+      ],
+      '2026-10-23',
+    );
+    expect(pts).toHaveLength(1);
+    expect(pts[0].values).toEqual([30000, 0, 0, 0, 0]);
+    expect(pts[0].tops).toEqual([30000, 30000, 30000, 30000, 30000]);
+    expect(pts[0].early).toBe(true);
+  });
+});

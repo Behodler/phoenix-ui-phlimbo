@@ -2,17 +2,42 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { TvlDay } from '../../../hooks/useTvl';
 import { TVL_CATEGORIES } from '../../../hooks/useTvl';
-import { CATEGORY_META, formatDay, formatDayShort, formatUsd, gridValues as gridFor, niceMax, stackDays } from './tvlFormat';
+import { CATEGORY_META, earlyPoints, formatDay, formatDayShort, formatUsd, gridValues as gridFor, niceMax, stackDays } from './tvlFormat';
 
 const H = 240;
 const PAD = { top: 12, right: 12, bottom: 26, left: 52 };
 const PLOT_H = H - PAD.top - PAD.bottom;
 
 type Props =
-  | { mode: 'categories'; days: TvlDay[] }
+  | { mode: 'categories'; days: TvlDay[]; earlier?: { date: string; usd: number }[] }
   | { mode: 'line'; points: { date: string; usd: number }[]; label: string };
 
 const dayTs = (date: string) => Date.parse(`${date}T00:00:00Z`);
+const DAY_MS = 86_400_000;
+
+/** Evenly spaced date ticks: first-of-month for long ranges, whole weeks for short ones. */
+function timeTicks(first: string, last: string, maxTicks: number): string[] {
+  const t0 = dayTs(first);
+  const t1 = dayTs(last);
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  let ticks: string[] = [];
+  if (t1 - t0 > 75 * DAY_MS) {
+    const d = new Date(t0);
+    let m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (d.getUTCDate() === 1 ? 0 : 1), 1)).getTime();
+    while (m <= t1) {
+      ticks.push(iso(m));
+      const n = new Date(m);
+      m = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1);
+    }
+  } else {
+    for (let t = t0; t <= t1; t += 7 * DAY_MS) ticks.push(iso(t));
+  }
+  if (ticks.length > maxTicks) {
+    const every = Math.ceil(ticks.length / maxTicks);
+    ticks = ticks.filter((_, i) => i % every === 0);
+  }
+  return ticks;
+}
 
 /**
  * Hand-rolled SVG chart: a stacked area of the five TVL categories, or a single line (the
@@ -33,8 +58,14 @@ export default function TvlChart(props: Props) {
   const PLOT_W = W - PAD.left - PAD.right;
 
   const model = useMemo(() => {
-    const dates = props.mode === 'categories' ? props.days.map((d) => d.date) : props.points.map((p) => p.date);
-    const stacked = props.mode === 'categories' ? stackDays(props.days) : null;
+    // In category mode, DefiLlama's earlier series extends the chart back to launch.
+    const stacked =
+      props.mode === 'categories'
+        ? [...(props.days[0] ? earlyPoints(props.earlier ?? [], props.days[0].date) : []), ...stackDays(props.days)]
+        : null;
+    const dates = stacked ? stacked.map((s) => s.date) : props.mode === 'line' ? props.points.map((p) => p.date) : [];
+    const firstFull = stacked?.find((s) => !s.early)?.date ?? null;
+    const hasEarly = !!stacked?.some((s) => s.early);
     const totals = stacked ? stacked.map((s) => s.total) : props.mode === 'line' ? props.points.map((p) => p.usd) : [];
     const t0 = dayTs(dates[0] ?? '1970-01-01');
     const t1 = dayTs(dates[dates.length - 1] ?? '1970-01-01');
@@ -42,24 +73,27 @@ export default function TvlChart(props: Props) {
     const yMax = niceMax(Math.max(0, ...totals) * 1.05);
     const x = (date: string) => PAD.left + ((dayTs(date) - t0) / span) * PLOT_W;
     const y = (v: number) => PAD.top + PLOT_H - (v / yMax) * PLOT_H;
-    return { dates, stacked, totals, yMax, x, y };
+    return { dates, stacked, totals, yMax, x, y, firstFull, hasEarly };
   }, [props, PLOT_W]);
 
-  const { dates, stacked, totals, yMax, x, y } = model;
+  const { dates, stacked, totals, yMax, x, y, firstFull, hasEarly } = model;
   if (dates.length < 2) return null;
 
   const gridValues = gridFor(yMax);
-  const tickEvery = Math.max(1, Math.ceil(dates.length / Math.max(2, Math.floor(PLOT_W / 90))));
-  const xTicks = dates.filter((_, i) => i % tickEvery === 0);
+  const xTicks = timeTicks(dates[0], dates[dates.length - 1], Math.max(2, Math.floor(PLOT_W / 80)));
 
   const areas = stacked
     ? TVL_CATEGORIES.map((key, ci) => {
         const top = stacked.map((s) => `${x(s.date)},${y(s.tops[ci])}`);
+        // Upper layers have no data before the full breakdown starts, so their edge line only
+        // starts there; otherwise every layer's line would be drawn over the deposits area.
+        const lineFrom = ci === 0 ? 0 : Math.max(0, stacked.findIndex((s) => !s.early));
+        const line = `M${top.slice(lineFrom).join('L')}`;
         const bottom = stacked
           .slice()
           .reverse()
           .map((s) => `${x(s.date)},${y(ci === 0 ? 0 : s.tops[ci - 1])}`);
-        return { key, d: `M${top.join('L')}L${bottom.join('L')}Z`, line: `M${top.join('L')}` };
+        return { key, d: `M${top.join('L')}L${bottom.join('L')}Z`, line };
       })
     : [];
   const linePath = !stacked ? `M${dates.map((d, i) => `${x(d)},${y(totals[i])}`).join('L')}` : '';
@@ -106,6 +140,29 @@ export default function TvlChart(props: Props) {
             <path d={a.line} fill="none" stroke={CATEGORY_META[a.key].color} strokeWidth={1.5} />
           </g>
         ))}
+        {hasEarly && firstFull && (
+          <g>
+            <line
+              x1={x(firstFull)}
+              x2={x(firstFull)}
+              y1={PAD.top}
+              y2={PAD.top + PLOT_H}
+              stroke="currentColor"
+              strokeOpacity={0.45}
+              strokeDasharray="4 4"
+            />
+            <text
+              x={x(firstFull) - 6}
+              y={PAD.top + 12}
+              textAnchor="end"
+              fontSize={11}
+              fill="currentColor"
+              fillOpacity={0.7}
+            >
+              Full breakdown from {formatDayShort(firstFull)}
+            </text>
+          </g>
+        )}
         {linePath && <path d={linePath} fill="none" stroke="var(--pxusd-teal-300)" strokeWidth={2} />}
         {h !== null && (
           <line
@@ -128,7 +185,15 @@ export default function TvlChart(props: Props) {
           }}
         >
           <div className="mb-1 font-semibold text-foreground">{formatDay(dates[h])}</div>
-          {stacked ? (
+          {stacked && stacked[h].early ? (
+            <div className="flex items-center justify-between gap-3 text-muted-foreground">
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                <span className="inline-block h-2 w-2 rounded-sm" style={{ background: CATEGORY_META.minting.color }} />
+                Deposits (DefiLlama)
+              </span>
+              <span className="tabular-nums text-foreground">{formatUsd(stacked[h].total)}</span>
+            </div>
+          ) : stacked ? (
             <>
               {TVL_CATEGORIES.map((k, ci) => (
                 <div key={k} className="flex items-center justify-between gap-3 text-muted-foreground">

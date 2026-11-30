@@ -41,8 +41,11 @@ export default function StatsTab() {
   const { tvl, isLoading, isUnavailable } = useTvl();
   const days = useMemo(() => tvl?.days ?? [], [tvl]);
   const latest = days.length ? days[days.length - 1] : null;
-  const hasHistory = days.length >= 2;
   const hasLlama = (tvl?.defillama.length ?? 0) >= 2;
+  // DefiLlama's earlier series extends the category chart back to launch, so one day of our
+  // own snapshots is enough once DefiLlama points exist before it.
+  const hasEarlier = !!days[0] && (tvl?.defillama.some((p) => p.date < days[0].date) ?? false);
+  const hasHistory = days.length >= 2 || (days.length >= 1 && hasEarlier);
   const [view, setView] = useState<ChartView | null>(null);
   const activeView: ChartView = view ?? (hasHistory ? 'categories' : 'defillama');
 
@@ -138,7 +141,7 @@ export default function StatsTab() {
               </div>
               {activeView === 'categories' && hasHistory ? (
                 <>
-                  <TvlChart mode="categories" days={days} />
+                  <TvlChart mode="categories" days={days} earlier={tvl?.defillama} />
                   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     {TVL_CATEGORIES.map((k) => (
                       <span key={k} className="flex items-center gap-1.5">
@@ -147,6 +150,13 @@ export default function StatsTab() {
                       </span>
                     ))}
                   </div>
+                  {hasEarlier && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Before {formatDay(days[0].date)} the chart shows deposits as DefiLlama lists them. The full
+                      breakdown, including pools, staked phUSD and protocol token liquidity, starts on that day, when
+                      the phUSD pool moved to Uniswap.
+                    </p>
+                  )}
                 </>
               ) : hasLlama && tvl ? (
                 <>

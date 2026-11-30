@@ -24,7 +24,7 @@ export const CATEGORY_META: Record<TvlCategoryKey, { label: string; blurb: strin
     color: 'var(--pxusd-yellow-400)',
   },
   tokenPol: {
-    label: 'Partner-token liquidity',
+    label: 'Protocol token liquidity',
     blurb: 'EYE, SCX and Flax liquidity bought with NFT mints and owned by the protocol.',
     color: 'var(--pxusd-pink-400)',
   },
@@ -87,6 +87,8 @@ export interface StackedPoint {
   tops: number[];
   values: number[];
   total: number;
+  /** True for a point taken from DefiLlama's series, before our own snapshots start. */
+  early?: boolean;
 }
 
 /** Cumulative category values per day, bottom-up in TVL_CATEGORIES order. */
@@ -115,4 +117,18 @@ export function gridValues(yMax: number): number[] {
     }
   }
   return [0, yMax];
+}
+
+/**
+ * DefiLlama points dated before the first snapshot, as stacked points. DefiLlama counts only
+ * minting deposits and Stable Staker, so the whole figure sits in the bottom (deposit) layer and
+ * the other layers are zero until our own snapshots begin.
+ */
+export function earlyPoints(points: { date: string; usd: number }[], before: string): StackedPoint[] {
+  return points
+    .filter((p) => p.date < before && Number.isFinite(p.usd))
+    .map((p) => {
+      const v = Math.max(0, p.usd);
+      return { date: p.date, values: TVL_CATEGORIES.map((_, i) => (i === 0 ? v : 0)), tops: TVL_CATEGORIES.map(() => v), total: v, early: true };
+    });
 }
