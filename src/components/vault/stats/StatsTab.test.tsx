@@ -41,7 +41,7 @@ describe('StatsTab', () => {
     render(<StatsTab />);
     expect(screen.getByTestId('tvl-headline').textContent).toBe('$128,245');
     expect(screen.getByTestId('tvl-comparable').textContent).toBe('$42,701');
-    for (const label of ['Minting deposits', 'Stable Staker', 'Staked phUSD', 'Uniswap pools', 'Protocol token liquidity']) {
+    for (const label of ['Minting deposits', 'Stable Staker', 'Staked phUSD', 'Liquidity pools', 'Protocol token liquidity']) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByText(/63.9% protocol-owned/)).toBeInTheDocument();
@@ -65,6 +65,18 @@ describe('StatsTab', () => {
     expect(screen.getByRole('img', { name: /by category/ })).toBeInTheDocument();
     expect(screen.getByText(/Full breakdown from 30 Nov/)).toBeInTheDocument();
     expect(screen.getByText(/deposits as DefiLlama lists them/)).toBeInTheDocument();
+  });
+
+  it('does not prepend DefiLlama once the snapshots reach back near launch', () => {
+    const llama = [
+      { date: '2026-11-10', usd: 40000 },
+      { date: '2026-11-29', usd: 42000 },
+    ];
+    const first = { ...TODAY, date: '2026-11-20' };
+    mockUseTvl.mockReturnValue({ tvl: doc([first, TODAY], llama), isLoading: false, isUnavailable: false });
+    render(<StatsTab />);
+    expect(screen.queryByText(/Full breakdown from/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/deposits as DefiLlama lists them/)).not.toBeInTheDocument();
   });
 
   it('falls back to the DefiLlama line when there is no earlier series and one snapshot', () => {

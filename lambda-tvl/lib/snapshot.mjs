@@ -220,7 +220,7 @@ export function computeSnapshot(r, at) {
   for (const [name, pool] of [['phUSD_sUSDS', uniPhUSD], ['Antimatter_sUSDS', amPool]]) {
     addPool(name, pool, PHOENIX_POOLS[name].token, shareOf(big(`pool.${name}.pol`), big(`pool.${name}.supply`)));
   }
-  if (earlier.sUSDS > 0) {
+  if (earlier.sUSDS >= 0.5) { // the drained pool keeps a few wei of minimum supply
     const owned = BALANCER_PHUSD_POOL.poolers.reduce((acc, _, i) => acc + big(`earlier.pol${i}`), 0n);
     addPool(EARLIER_POOL, earlier, 'phUSD', Math.min(1, shareOf(owned, big('earlier.supply'))));
   }

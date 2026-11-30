@@ -43,7 +43,7 @@ describe('computeSnapshot on the 2026-11-30 mainnet reads', () => {
     expect(snap.partial).toBeUndefined();
   });
 
-  it('prices phUSD and Antimatter from their Uniswap pools, not at $1', () => {
+  it('prices phUSD and Antimatter from their pools, not at $1', () => {
     expect(snap.prices.phUSD).toBeCloseTo(0.867, 3);
     expect(snap.prices.antimatter).toBeCloseTo(0.987, 3);
     expect(snap.prices.eth).toBeCloseTo(1651.79, 2);

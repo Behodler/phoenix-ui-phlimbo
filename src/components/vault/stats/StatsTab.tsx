@@ -3,20 +3,25 @@ import SegmentedControl from '../../ui/SegmentedControl';
 import { TVL_CATEGORIES, useTvl } from '../../../hooks/useTvl';
 import type { TvlCategoryKey, TvlDay } from '../../../hooks/useTvl';
 import TvlChart from './TvlChart';
-import { CATEGORY_META, formatDay, formatPrice, formatShare, formatUsd } from './tvlFormat';
+import { CATEGORY_META, formatDay, formatPrice, formatShare, formatUsd, needsEarlyPoints } from './tvlFormat';
 
 type ChartView = 'categories' | 'defillama';
+
+/** Pools in the order they are listed; the earlier pool held phUSD liquidity until late October. */
+const POOL_LABELS: [string, string][] = [
+  ['phUSD_sUSDS', 'phUSD/sUSDS'],
+  ['Antimatter_sUSDS', 'Antimatter/sUSDS'],
+  ['phUSD_sUSDS_earlier', 'earlier phUSD/sUSDS pool'],
+];
 
 /** Protocol-owned share of a pool category, as one line of copy. */
 function ownedNote(key: TvlCategoryKey, day: TvlDay): string | null {
   const c = day.categories[key];
   if (key === 'phoenixPools' && c.pools) {
-    const p = c.pools.phUSD_sUSDS;
-    const a = c.pools.Antimatter_sUSDS;
-    const parts = [
-      p && `phUSD/sUSDS ${formatUsd(p.usd)}, ${formatShare(p.protocolOwnedShare)} protocol-owned`,
-      a && `Antimatter/sUSDS ${formatUsd(a.usd)}, ${formatShare(a.protocolOwnedShare)} protocol-owned`,
-    ].filter(Boolean);
+    const parts = POOL_LABELS.flatMap(([k, label]) => {
+      const p = c.pools?.[k];
+      return p && p.usd >= 1 ? [`${label} ${formatUsd(p.usd)}, ${formatShare(p.protocolOwnedShare)} protocol-owned`] : [];
+    });
     return parts.join(' · ');
   }
   if (key === 'tokenPol' && c.pools) {
@@ -42,9 +47,9 @@ export default function StatsTab() {
   const days = useMemo(() => tvl?.days ?? [], [tvl]);
   const latest = days.length ? days[days.length - 1] : null;
   const hasLlama = (tvl?.defillama.length ?? 0) >= 2;
-  // DefiLlama's earlier series extends the category chart back to launch, so one day of our
-  // own snapshots is enough once DefiLlama points exist before it.
-  const hasEarlier = !!days[0] && (tvl?.defillama.some((p) => p.date < days[0].date) ?? false);
+  // Until the snapshots are backfilled, DefiLlama's earlier series extends the category chart
+  // back to launch, so one day of our own snapshots is enough once DefiLlama points exist before it.
+  const hasEarlier = needsEarlyPoints(tvl?.defillama ?? [], days[0]?.date);
   const hasHistory = days.length >= 2 || (days.length >= 1 && hasEarlier);
   const [view, setView] = useState<ChartView | null>(null);
   const activeView: ChartView = view ?? (hasHistory ? 'categories' : 'defillama');
@@ -141,7 +146,7 @@ export default function StatsTab() {
               </div>
               {activeView === 'categories' && hasHistory ? (
                 <>
-                  <TvlChart mode="categories" days={days} earlier={tvl?.defillama} />
+                  <TvlChart mode="categories" days={days} earlier={hasEarlier ? tvl?.defillama : undefined} />
                   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     {TVL_CATEGORIES.map((k) => (
                       <span key={k} className="flex items-center gap-1.5">
@@ -154,7 +159,7 @@ export default function StatsTab() {
                     <p className="mt-2 text-xs text-muted-foreground">
                       Before {formatDay(days[0].date)} the chart shows deposits as DefiLlama lists them. The full
                       breakdown, including pools, staked phUSD and protocol token liquidity, starts on that day, when
-                      the phUSD pool moved to Uniswap.
+                      daily snapshots begin.
                     </p>
                   )}
                 </>
@@ -174,7 +179,8 @@ export default function StatsTab() {
           <div className="text-xs leading-relaxed text-muted-foreground">
             <p>
               USDC, USDe and DOLA are valued at $1. phUSD ({formatPrice(latest.prices.phUSD)}) and Antimatter (
-              {formatPrice(latest.prices.antimatter)}) are valued at their Uniswap price, not at $1. Each dollar is
+              {formatPrice(latest.prices.antimatter)}) are valued at their market price in their pools, not
+              at $1. Each dollar is
               counted once: deposits, staked phUSD and pool liquidity are separate lines. Protocol-owned liquidity is
               held by Phoenix contracts; it is not locked forever.
             </p>

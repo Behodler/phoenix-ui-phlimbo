@@ -14,10 +14,11 @@ that the UI fetches at a root-relative path.
 | Reader | the **Stats** tab (`/stats`, `src/components/vault/stats/`) via `src/hooks/useTvl.ts` |
 
 What is counted, and why, is in [`lambda-tvl/README.md`](../lambda-tvl/README.md). In short:
-the headline is minting deposits + Stable Staker + staked phUSD + the two Uniswap pools (in
+the headline is minting deposits + Stable Staker + staked phUSD + the liquidity pools (in
 full) + the Uniboost protocol token LP (EYE, SCX, Flax), each on its own line. The DefiLlama-comparable figure is
-minting deposits + Stable Staker. phUSD and Antimatter are priced from their Uniswap pools,
-never at $1.
+minting deposits + Stable Staker. phUSD and Antimatter are priced from their pools, never at $1.
+The backfill reads retired strategies, farms and the earlier phUSD pool too, so every category
+has history from 2026-05-03.
 
 ## Wiring that keeps it alive
 

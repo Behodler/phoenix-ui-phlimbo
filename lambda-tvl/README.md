@@ -11,22 +11,38 @@ Five categories, each kept on its own line so nothing is counted twice:
 
 | Category | What | How it is read |
 |---|---|---|
-| `minting` | Stables deposited through the phUSD minters (current and legacy) | Each yield strategy's vault position, less the Stable Staker's share. Includes unharvested yield. |
+| `minting` | Stables deposited through the phUSD minters (current and legacy) | Each yield strategy's vault position, less the Stable Staker's share. Includes unharvested yield. Strategies with no vault read are counted through their clients. |
 | `stableStaker` | Stables staked in Stable Staker V2 (and V1 dust) | `strategy.totalBalanceOf(token, staker)` plus the stakers' idle balances |
-| `staking` | phUSD staked in the phUSD farm (PhlimboV3) | `phUSD.balanceOf(PhlimboV3)` × phUSD pool price |
-| `phoenixPools` | phUSD/sUSDS and Antimatter/sUSDS Uniswap V2 pools, counted in full | 2 × sUSDS reserve × sUSDS rate. `protocolOwnedShare` = UniPoolerV2's LP share. |
+| `staking` | phUSD staked in the phUSD farm (PhlimboV1, V2 and V3) | `phUSD.balanceOf(farm)` summed × phUSD pool price |
+| `phoenixPools` | phUSD/sUSDS and Antimatter/sUSDS Uniswap V2 pools, counted in full, plus the earlier 50/50 phUSD/sUSDS pool (`phUSD_sUSDS_earlier`) while it held liquidity | 2 × sUSDS reserve × sUSDS rate. `protocolOwnedShare` = UniPoolerV2's LP share (for the earlier pool, the BalancerPoolers' share of its BPT). |
 | `tokenPol` | Uniboost protocol-owned LP for EYE, SCX and Flax (vs WETH) | 2 × the dispatcher's share of the WETH reserve × ETH price, plus USDC waiting on the dispatcher |
 
 - `totals.headline` is all five. `totals.defillamaComparable` is `minting + stableStaker`, which is
   what DefiLlama's default view counts. `totals.protocolOwned` is the protocol's LP across both
   pool categories.
 - USDC, DOLA and USDe are valued at $1. **phUSD and Antimatter are never valued at $1**: both are
-  priced from their Uniswap pool against sUSDS (sUSDS is valued at its `convertToAssets` rate).
+  priced from their pool against sUSDS (sUSDS is valued at its `convertToAssets` rate). phUSD is
+  priced from whichever phUSD pool holds more sUSDS that day.
   ETH is priced from the Uniswap V2 USDC/WETH pair.
 - Protocol-owned liquidity is described as "protocol-owned", not "locked": UniPoolerV2 and the
   Uniboost dispatchers have an owner-only `rescueERC20`.
 - Reward reserves (phUSD waiting to be paid to stakers, the Antimatter mint allowance, NFT pots)
   are not TVL and are not counted.
+
+### History back to launch
+
+Every strategy, farm and pool that has ever held Phoenix value is read on every run: the current
+ones, the retired yield strategies (autoDOLA and the earlier USDC, DOLA and USDe strategies), all
+three Phlimbo farms and the earlier phUSD/sUSDS pool. On a live day the retired ones read zero; on
+a backfilled day they hold whatever was there. That is what lets every category start in May
+rather than only the deposits. Reads of retired contracts are **optional** (`isOptional` in
+`lib/snapshot.mjs`): a failure counts as zero, is not listed in `partial`, and never blocks the
+live snapshot.
+
+Checked on 2026-11-30 against archive reads at the last block of each day: the
+DefiLlama-comparable figure matches DefiLlama's own series within ~$250 on 20 May, 1 Jun, 30 Sep
+and 15 Nov. Between 17 Jun and 23 Sep DefiLlama under-counts by ~$15k because its adapter did not
+list the autoDOLA strategy; the snapshot reads it.
 
 Addresses and their provenance are in `lib/config.mjs`. The Lambda cannot import the UI's
 `ContractAddresses`, so they are pinned there; re-check them when phase-2-staging's
@@ -81,14 +97,16 @@ Addresses and their provenance are in `lib/config.mjs`. The Lambda cannot import
 
 1. `GetObject tvl.json`. A 404 starts an empty doc. Any other failure (403, network, bad JSON,
    wrong version or chain) aborts without writing.
-2. Today's snapshot: one `multicall` (Multicall3) at the latest block. **If any read fails, the
-   snapshot is skipped** and the next run retries; a half-read day is never written.
+2. Today's snapshot: one `multicall` (Multicall3) at the latest block. **If any read of a live
+   contract fails, the snapshot is skipped** and the next run retries; a half-read day is never
+   written. Optional reads (retired contracts) count as zero.
 3. Optional backfill (`{"backfill": {...}}` event): one reading per UTC day at the last block of
    that day, found by binary search on block timestamps. Days before `BACKFILL_FLOOR`
-   (2026-10-23, when the phUSD pool moved to Uniswap) are never written: the earlier history
-   comes from the `defillama` series. Contracts deployed later than a given day read as 0 and that
-   day carries a `partial` list. A day whose vault reads fail is skipped (the RPC is not an archive
-   node for that block). With under 30 s left the backfill stops and reports `stoppedAt`; invoke
+   (2026-05-03) are never written: until 2 May the phUSD liquidity sat in a concentrated-liquidity
+   pool whose phUSD price cannot be read as simply, so those two weeks are left to the
+   `defillama` series. Contracts deployed later than a given day read as 0 and that day carries a
+   `partial` list. A day whose base reads (`sUSDS.rate`, `eth.reserves`) fail is skipped: the RPC
+   is not an archive node for that block. With under 30 s left the backfill stops and reports `stoppedAt`; invoke
    again to continue. Existing days are left alone unless `"overwrite": true`.
 4. DefiLlama `/protocol/phoenix-protocol` is fetched and parsed to one point per day.
 5. The object is written (`application/json`, `Cache-Control: public, max-age=300`) when anything
@@ -102,7 +120,7 @@ Lambda environment (set by `deploy.sh`):
 |---|---|
 | `BUCKET` | `phusd.behodler.io` |
 | `OBJECT_KEY` | `tvl.json` |
-| `RPC_URLS` | the same three free public RPCs as `lambda-history` (viem `fallback`) |
+| `RPC_URLS` | `eth.drpc.org`, `mainnet.gateway.tenderly.co`, `ethereum-rpc.publicnode.com` (viem `fallback`). The first two serve archive state for free, which the backfill needs. |
 | `DEFILLAMA_URL` | `https://api.llama.fi/protocol/phoenix-protocol` (optional) |
 
 Function: `phusd-tvl-snapshot`, nodejs22.x, arm64, 256 MB, 300 s timeout, reserved concurrency 1.
@@ -130,7 +148,7 @@ Lambdas are never run locally in this repo; testing means invoking the deployed 
 aws lambda invoke --function-name phusd-tvl-snapshot --region us-east-1 \
   --cli-read-timeout 360 /tmp/tvl-out.json && cat /tmp/tvl-out.json
 
-# fill 2026-10-23 .. yesterday (repeat while the output has "stoppedAt")
+# fill 2026-05-03 .. yesterday (about 210 days; repeat while the output has "stoppedAt")
 aws lambda invoke --function-name phusd-tvl-snapshot --region us-east-1 \
   --cli-binary-format raw-in-base64-out --payload '{"backfill":{}}' \
   --cli-read-timeout 360 /tmp/tvl-out.json && cat /tmp/tvl-out.json

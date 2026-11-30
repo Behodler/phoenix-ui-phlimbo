@@ -15,11 +15,11 @@ export const CATEGORY_META: Record<TvlCategoryKey, { label: string; blurb: strin
   },
   staking: {
     label: 'Staked phUSD',
-    blurb: 'phUSD in the phUSD farm, valued at its Uniswap price.',
+    blurb: 'phUSD in the phUSD farm, valued at its pool price.',
     color: 'var(--pxusd-orange-400)',
   },
   phoenixPools: {
-    label: 'Uniswap pools',
+    label: 'Liquidity pools',
     blurb: 'The phUSD/sUSDS and Antimatter/sUSDS pools, both sides.',
     color: 'var(--pxusd-yellow-400)',
   },
@@ -117,6 +117,20 @@ export function gridValues(yMax: number): number[] {
     }
   }
   return [0, yMax];
+}
+
+/**
+ * DefiLlama's series only fills in for launch when our own history starts well after it (more
+ * than this many days): once the snapshots are backfilled to early May, the short stub of
+ * deposit-only points before them would read as a jump rather than history.
+ */
+export const EARLY_GAP_DAYS = 30;
+
+/** True when DefiLlama's series starts more than EARLY_GAP_DAYS before our first snapshot. */
+export function needsEarlyPoints(points: { date: string }[], firstDay: string | undefined): boolean {
+  if (!firstDay || !points.length) return false;
+  const gap = (Date.parse(`${firstDay}T00:00:00Z`) - Date.parse(`${points[0].date}T00:00:00Z`)) / 86_400_000;
+  return gap > EARLY_GAP_DAYS;
 }
 
 /**

@@ -355,7 +355,7 @@ series is fetched by the Lambda and embedded in the file.
 - The counting rules live in `lambda-tvl/lib/snapshot.mjs` and its README. Each category is its
   own line, so nothing is counted twice; the headline is all five and the DefiLlama-comparable
   figure is minting deposits + Stable Staker.
-- phUSD and Antimatter are priced from their Uniswap pools, never at $1. Never call phUSD a
+- phUSD and Antimatter are priced from their pools, never at $1. Never call phUSD a
   stablecoin on this tab.
 - Protocol-owned liquidity is "protocol-owned", not "locked": UniPoolerV2 and the Uniboost
   dispatchers have an owner-only `rescueERC20`.
