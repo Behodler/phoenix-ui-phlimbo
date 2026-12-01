@@ -30,7 +30,7 @@ import scxLogo from '../assets/SCX.webp';
 export type NudgePriceSource =
   /** Hard-coded $1. USD stablecoins only. */
   | 'stable'
-  /** Balancer spot price via `useBalancerPrice` — the same figure the staking APYs use. */
+  /** phUSD/sUSDS Uniswap V2 spot price via `usePhusdPrice` — the same figure the staking APYs use. */
   | 'phusd'
   /** CoinGecko spot, fetched once on page load via `useKenduPrice`. */
   | 'kendu';

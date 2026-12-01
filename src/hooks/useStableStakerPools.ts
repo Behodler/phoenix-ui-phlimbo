@@ -17,7 +17,7 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useWalletBalances } from '../contexts/WalletBalancesContext';
 import { usePolling } from '../contexts/PollingContext';
 import { useTokenApproval } from './useContractInteractions';
-import { useBalancerPrice } from './useBalancerPrice';
+import { usePhusdPrice } from './usePhusdPrice';
 import { STABLE_POOLS, type StablePoolConfig, type StablePoolId } from '../data/stableStakerPools';
 import { ANTIMATTER_DECIMALS, ANTIMATTER_DISPLAY_NAME } from '../data/antimatterData';
 import { computeAntimatterApy, SECONDS_PER_YEAR } from '../utils/stakingMath';
@@ -177,7 +177,7 @@ export interface UseStableStakerPools {
   /** phUSD held in the connected wallet (human units). */
   walletPhUSD: number;
   /**
-   * Raw `useBalancerPrice()` result on mainnet, `null` elsewhere. Deliberately
+   * Raw `usePhusdPrice()` result on mainnet, `null` elsewhere. Deliberately
    * NOT the `?? 1.0` display clamp — see `ANNIHILATE_PRICE_FLOOR`.
    */
   phUsdRawPrice: number | null;
@@ -485,7 +485,7 @@ export function useStableStakerPools(isActive: boolean): UseStableStakerPools {
   const { refreshWalletBalances } = useWalletBalances();
   const { approve } = useTokenApproval();
   const { isPollingEnabled } = usePolling();
-  const { price: balancerPrice } = useBalancerPrice();
+  const { price: phUsdPoolPrice } = usePhusdPrice();
 
   /**
    * Zero-address guard. `StableStakerV2` and `Antimatter` are Anvil-only until
@@ -509,15 +509,15 @@ export function useStableStakerPools(isActive: boolean): UseStableStakerPools {
    * annihilate gate must use: the repo's `price > 0 ? price : 1.0` clamp turns
    * a price-feed failure into `1.0` and would silently open the gate.
    */
-  const phUsdRawPrice = isMainnet ? balancerPrice : null;
+  const phUsdRawPrice = isMainnet ? phUsdPoolPrice : null;
   /** Clamped price. Display math only — never the gate. */
   const phUsdDisplayPrice = phUsdRawPrice !== null && phUsdRawPrice > 0 ? phUsdRawPrice : 1.0;
 
   /**
    * Price fed to the APY calculation.
    *
-   * Off mainnet there is no Balancer pool to read, so the repo's `1.0` fallback
-   * stands: `(2p - 1)` becomes 1 and the APY reduces to the ordinary
+   * Off mainnet the pair price is deliberately ignored (as it was under the old
+   * Balancer feed), so the repo's `1.0` fallback stands: `(2p - 1)` becomes 1 and the APY reduces to the ordinary
    * `A_annual / principal` yield, which is the right number for an Anvil stack.
    *
    * On mainnet an absent or out-of-band price (the `> 0 && <= 2.0` sanity

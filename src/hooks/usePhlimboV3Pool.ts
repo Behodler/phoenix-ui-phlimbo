@@ -15,7 +15,7 @@ import { useApprovalTransaction } from './useTransaction';
 import { useTokenApproval } from './useContractInteractions';
 import { useDepositPageView, PromoPhase } from './useDepositPageView';
 import type { DepositPageViewData } from './useDepositPageView';
-import { useBalancerPrice } from './useBalancerPrice';
+import { usePhusdPrice } from './usePhusdPrice';
 import { getErrorTitle, shouldOfferRetry } from '../utils/transactionErrors';
 import { decodeContractError } from '../lib/decodeContractError';
 import { log } from '../utils/logger';
@@ -119,8 +119,8 @@ export function usePhlimboV3Pool(isActive: boolean): PhlimboV3Pool {
   }, [isActive, isPollingEnabled, refetch]);
 
   // ---- phUSD market price (mainnet only) ----------------------------------
-  const { price: balancerPrice } = useBalancerPrice();
-  const phUsdMarketPrice = isMainnet ? balancerPrice : null;
+  const { price: phUsdPoolPrice } = usePhusdPrice();
+  const phUsdMarketPrice = isMainnet ? phUsdPoolPrice : null;
 
   // ---- Derived human values ------------------------------------------------
   const walletBalance = view ? Number(view.userPhUSDBalance) / 1e18 : 0;
@@ -145,8 +145,8 @@ export function usePhlimboV3Pool(isActive: boolean): PhlimboV3Pool {
     if (denominatorInPhUsd === 0) return 0;
 
     let phUsdPriceMultiplier = 1.0;
-    if (isMainnet && balancerPrice !== null && balancerPrice > 0 && balancerPrice <= 2.0) {
-      phUsdPriceMultiplier = balancerPrice;
+    if (isMainnet && phUsdPoolPrice !== null && phUsdPoolPrice > 0 && phUsdPoolPrice <= 2.0) {
+      phUsdPriceMultiplier = phUsdPoolPrice;
     }
 
     return denominatorInPhUsd * phUsdPriceMultiplier;

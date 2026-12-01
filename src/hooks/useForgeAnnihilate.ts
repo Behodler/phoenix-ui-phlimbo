@@ -14,7 +14,7 @@ import { usePolling } from '../contexts/PollingContext';
 import { useToast } from '../components/ui/ToastProvider';
 import { useWalletBalances } from '../contexts/WalletBalancesContext';
 import { useTokenApproval } from './useContractInteractions';
-import { useBalancerPrice } from './useBalancerPrice';
+import { usePhusdPrice } from './usePhusdPrice';
 import { ANNIHILATE_PRICE_FLOOR } from './useStableStakerPools';
 import { STABLE_POOLS, type StablePoolConfig } from '../data/stableStakerPools';
 import { ANTIMATTER_DECIMALS } from '../data/antimatterData';
@@ -98,7 +98,7 @@ export function useForgeAnnihilate(): ForgeAnnihilateState {
   const { addToast } = useToast();
   const { refreshWalletBalances } = useWalletBalances();
   const { approve: approveToken } = useTokenApproval();
-  const { price: balancerPrice } = useBalancerPrice();
+  const { price: phUsdPoolPrice } = usePhusdPrice();
 
   const antimatter = liveAddress(addresses?.Antimatter);
   const minter = liveAddress(addresses?.PhusdStableMinter);
@@ -164,11 +164,11 @@ export function useForgeAnnihilate(): ForgeAnnihilateState {
   const minOutWei =
     totalOutWei !== undefined ? (totalOutWei * BigInt(10_000 - FORGE_ANNIHILATE_SLIPPAGE_BPS)) / 10_000n : undefined;
 
-  const price = isMainnet ? balancerPrice : 1.0;
+  const price = isMainnet ? phUsdPoolPrice : 1.0;
   let gateReason: string | null = null;
   if (!active) gateReason = 'Annihilation is not live on this network yet.';
   else if (paused) gateReason = 'Annihilation is paused.';
-  else if (isMainnet && balancerPrice === null)
+  else if (isMainnet && phUsdPoolPrice === null)
     gateReason = 'The phUSD price is unavailable, so the value of annihilating cannot be established.';
   const priceGated = active && !paused && price !== null && price <= ANNIHILATE_PRICE_FLOOR;
   if (priceGated)

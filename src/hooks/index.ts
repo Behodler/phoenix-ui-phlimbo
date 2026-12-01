@@ -16,9 +16,9 @@ export type { PendingYieldItem, YieldFunnelData } from './useYieldFunnelData';
 export { useDepositPageView, decodeDepositPageView, PromoPhase } from './useDepositPageView';
 export type { DepositPageViewData, UseDepositPageViewReturn } from './useDepositPageView';
 
-// Balancer price hook
-export { useBalancerPrice } from './useBalancerPrice';
-export type { UseBalancerPriceResult } from './useBalancerPrice';
+// phUSD price hook (phUSD/sUSDS Uniswap V2 pair)
+export { usePhusdPrice } from './usePhusdPrice';
+export type { UsePhusdPriceResult } from './usePhusdPrice';
 
 // Price interpolation hook
 export { usePriceInterpolation } from './usePriceInterpolation';

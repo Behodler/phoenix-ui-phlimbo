@@ -8,7 +8,7 @@ import {
 } from '@behodler/phase2-wagmi-hooks';
 import { useContractAddresses } from '../contexts/ContractAddressContext';
 import { useMinterPageView, type TokenMintData } from './useMinterPageView';
-import { useBalancerPrice } from './useBalancerPrice';
+import { usePhusdPrice } from './usePhusdPrice';
 import { useKenduPrice } from './useKenduPrice';
 import { useNFTPrices } from './useNFTPrices';
 import { geometricSumRaw } from '../utils/batchMintMath';
@@ -178,8 +178,8 @@ export function nudgeUsdPerUnit(
     case 'stable':
       return 1;
     case 'phusd':
-      // Mirrors `useStakingPageData`: the Balancer pool lives on mainnet,
-      // so off-mainnet the read fails and phUSD falls back to its $1 peg.
+      // Mirrors `useStakingPageData`: a missing phUSD/sUSDS pair price
+      // (zero-address pair, empty reserves, loading) falls back to the $1 peg.
       return phUsdPrice ?? 1;
     case 'kendu':
       return kenduPrice ?? null;
@@ -200,14 +200,14 @@ export function nudgeUsdPerUnit(
  *
  * USD pricing per leg (see `nudgeTokenMeta`):
  *   - `stable` (USDC, USDS) → $1, hard-coded
- *   - `phusd`               → Balancer spot, the same figure the staking APYs use
+ *   - `phusd`               → phUSD/sUSDS Uniswap V2 spot, the same figure the staking APYs use
  *   - `kendu`               → CoinGecko spot, one fetch per page load
  *   - anything else         → no price; the leg renders but is excluded from the total
  */
 export function useNudgePot(): UseNudgePotResult {
   const { addresses } = useContractAddresses();
   const { data: minterData, refetch: refetchMinterData } = useMinterPageView();
-  const { price: phUsdPrice } = useBalancerPrice();
+  const { price: phUsdPrice } = usePhusdPrice();
   const { price: kenduPrice } = useKenduPrice();
 
   const minterAddress = addresses?.BatchNFTMinter as Address | undefined;

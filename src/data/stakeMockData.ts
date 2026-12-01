@@ -3,7 +3,7 @@
  *
  * All values are UI-only placeholders. A follow-up story will replace
  * useStakingMockData with a real hook that pulls from the reward contract,
- * useMinterPageView, and useBalancerPrice.
+ * useMinterPageView, and usePhusdPrice.
  *
  * Units (all human-readable — no wei / basis points):
  *  - currentMintPrice: USDS (≈ USD), price the NEXT mint would pay

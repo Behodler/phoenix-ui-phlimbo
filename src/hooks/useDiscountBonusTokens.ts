@@ -4,7 +4,7 @@ import type { Address, PublicClient } from 'viem';
 import { useReadContract, useReadContracts } from 'wagmi';
 import { batchNftMinterNudgeDiscountAbi, nudgeStreamerAbi } from '@behodler/phase2-wagmi-hooks';
 import { usePolling } from '../contexts/PollingContext';
-import { useBalancerPrice } from './useBalancerPrice';
+import { usePhusdPrice } from './usePhusdPrice';
 import { useKenduPrice } from './useKenduPrice';
 import { formatTokenAmount, nudgeUsdPerUnit } from './useNudgePot';
 import { canonicalSymbol, nudgeTokenMeta } from '../data/nudgeTokenMeta';
@@ -52,7 +52,7 @@ export function useDiscountBonusTokens(
   bonusTokens: readonly Address[] | undefined
 ): DiscountBonusTokensResult {
   const { isPollingEnabled } = usePolling();
-  const { price: phUsdPrice } = useBalancerPrice();
+  const { price: phUsdPrice } = usePhusdPrice();
   const { price: kenduPrice } = useKenduPrice();
   const refetchInterval = isPollingEnabled ? BONUS_REFRESH_INTERVAL_MS : false;
 

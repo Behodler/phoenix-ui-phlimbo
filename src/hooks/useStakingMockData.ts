@@ -5,7 +5,7 @@ import { STAKING_MOCK, SECONDS_PER_YEAR } from '../data/stakeMockData';
  * Shape returned by the staking data hook.
  *
  * Kept contract-agnostic so that swapping this mock for a real hook
- * (backed by the reward contract + useMinterPageView + useBalancerPrice)
+ * (backed by the reward contract + useMinterPageView + usePhusdPrice)
  * is a one-file change.
  *
  * @deprecated Replaced by `useStakingPageData` (story 058) which reads

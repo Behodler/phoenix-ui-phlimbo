@@ -27,7 +27,7 @@ import NudgeStreamerStatsPanel from './NudgeStreamerStatsPanel';
 import NudgeDiscountPendingBuyPanel from './NudgeDiscountPendingBuyPanel';
 import { useTokenBalance } from '../../hooks/useContractInteractions';
 import { PromoPhase } from '../../hooks/useDepositPageView';
-import { useBalancerPrice } from '../../hooks/useBalancerPrice';
+import { usePhusdPrice } from '../../hooks/usePhusdPrice';
 import { useUniboostAutofill } from '../../hooks/useUniboostAutofill';
 import { TOL_PCT_LABEL } from '../../lib/uniboostPoolMath';
 import type { Abi, AbiFunction } from 'viem';
@@ -513,7 +513,7 @@ export default function Admin() {
   });
 
   // phUSD spot price, for pricing staked TVL on the same basis as the farm's APY.
-  const { price: balancerPhUsdPrice } = useBalancerPrice();
+  const { price: phUsdPoolPrice } = usePhusdPrice();
 
   // Fetch USDC balance held by the PhlimboV3 contract
   const { balance: phlimboUsdcBalance, refetch: refetchPhlimboUsdc, isLoading: phlimboUsdcLoading } = useTokenBalance(
@@ -681,13 +681,13 @@ export default function Admin() {
   const totalStakedDisplay = (Number(phlimboTotalStaked) / 1e18).toFixed(2);
 
   // Staked TVL in USD. Deliberately the SAME multiplier every APY on this farm
-  // divides by (see `apyDenominatorUSD` in usePhlimboV3Pool): the Balancer spot
-  // price on mainnet, but only when it is sane — a zero or above-$2 read is a
+  // divides by (see `apyDenominatorUSD` in usePhlimboV3Pool): the phUSD/sUSDS
+  // Uniswap V2 spot price on mainnet, but only when it is sane — a zero or above-$2 read is a
   // broken oracle, not a repriced dollar, so it falls back to par rather than
-  // scaling TVL by a bad number. Off mainnet there is no pool, so par is exact.
+  // scaling TVL by a bad number. Off mainnet the price is ignored, so par is exact.
   const phUsdPriceMultiplier =
-    chainId === 1 && balancerPhUsdPrice !== null && balancerPhUsdPrice > 0 && balancerPhUsdPrice <= 2.0
-      ? balancerPhUsdPrice
+    chainId === 1 && phUsdPoolPrice !== null && phUsdPoolPrice > 0 && phUsdPoolPrice <= 2.0
+      ? phUsdPoolPrice
       : 1.0;
   const stakedTvlUsd = (Number(phlimboTotalStaked) / 1e18) * phUsdPriceMultiplier;
   const stakedTvlDisplay = `$${stakedTvlUsd.toLocaleString('en-US', {
@@ -2341,9 +2341,9 @@ export default function Admin() {
           </span>
           <span className="block mt-1">
             The bracketed figure beside <strong>Total Staked</strong> is staked TVL in USD, priced
-            with the same phUSD multiplier the farm's APY divides by: the Balancer spot price on
-            mainnet when it reads sanely (above 0 and at or below $2), otherwise par. Off mainnet
-            there is no pool, so it is par exactly and the bracket equals the phUSD figure.
+            with the same phUSD multiplier the farm's APY divides by: the phUSD/sUSDS Uniswap V2
+            spot price on mainnet when it reads sanely (above 0 and at or below $2), otherwise par. Off mainnet
+            the price is ignored, so it is par exactly and the bracket equals the phUSD figure.
           </span>
           <span className="block mt-1">
             <strong>Time to Depletion</strong> = min(rewardBalance, USDC held) ÷ rewardPerSecond.

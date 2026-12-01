@@ -11,7 +11,7 @@ import type { Address, Hash } from 'viem';
 import { nftStakerAbi, nftStakerDepletionV2Abi } from '@behodler/phase2-wagmi-hooks';
 import { useContractAddresses } from '../contexts/ContractAddressContext';
 import { useMinterPageView } from './useMinterPageView';
-import { useBalancerPrice } from './useBalancerPrice';
+import { usePhusdPrice } from './usePhusdPrice';
 import { useERC1155ApprovalForAll } from './useERC1155ApprovalForAll';
 import { useWalletRecovery } from './useWalletRecovery';
 import {
@@ -24,7 +24,7 @@ import type { Toast } from '../types/toast';
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
-/** Polling cadence for on-chain staking reads, matched to useBalancerPrice. */
+/** Polling cadence for on-chain staking reads, matched to usePhusdPrice. */
 const REFETCH_INTERVAL_MS = 12_000;
 
 /**
@@ -149,7 +149,7 @@ export function useStakingPageData(
   const { address: userAddress } = useAccount();
   const { addresses } = useContractAddresses();
   const { data: minterData, refetch: refetchMinterData } = useMinterPageView();
-  const { price: phUsdPrice } = useBalancerPrice();
+  const { price: phUsdPrice } = usePhusdPrice();
 
   const ownedRowKey: OwnedRowKey = options?.ownedRowKey ?? 'USDS';
   const nftName = options?.nftName ?? 'Liquid Sky Phoenix';
