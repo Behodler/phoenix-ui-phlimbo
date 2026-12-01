@@ -27,6 +27,12 @@ export default defineConfig({
         target: 'https://phoenixdefi.app',
         changeOrigin: true,
       },
+      // tvl.json is written only by the phusd-tvl-snapshot Lambda (lambda-tvl/);
+      // same reason again, see docs/TVL_DATA.md.
+      '/tvl.json': {
+        target: 'https://phoenixdefi.app',
+        changeOrigin: true,
+      },
     },
   },
 })

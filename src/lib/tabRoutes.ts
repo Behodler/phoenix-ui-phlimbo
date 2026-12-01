@@ -13,6 +13,7 @@ export const PATH_TO_TAB: Record<string, Tab> = {
   '/stake-v3': 'Stake',
   '/nft': 'NFT',
   '/forge': 'Forge',
+  '/stats': 'Stats',
 };
 
 export const TAB_TO_PATH: Partial<Record<Tab, string>> = {
@@ -22,6 +23,7 @@ export const TAB_TO_PATH: Partial<Record<Tab, string>> = {
   Stake: '/staking',
   NFT: '/nft',
   Forge: '/forge',
+  Stats: '/stats',
 };
 
 // Default path used when the active tab has no friendly URL.

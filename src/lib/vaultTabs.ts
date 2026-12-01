@@ -17,6 +17,7 @@ export interface VaultTabFlags {
  * - Testnet Faucet: non-mainnet only.
  * - Market (Uniswap V2 phUSD/sUSDS): every network, immediately before NFT.
  * - Forge (one-transaction helper tools): every network, after NFT.
+ * - Stats (TVL by category, mainnet data from /tvl.json): every network, after Forge.
  * - Admin: owner or allowlisted admin.
  */
 export function getVaultTabs({ isMounted, isMainnet, hasAdminAccess }: VaultTabFlags): Tab[] {
@@ -35,6 +36,8 @@ export function getVaultTabs({ isMounted, isMainnet, hasAdminAccess }: VaultTabF
   tabList.push("NFT");
 
   tabList.push("Forge");
+
+  tabList.push("Stats");
 
   if (hasAdminAccess) {
     tabList.push("Admin");
