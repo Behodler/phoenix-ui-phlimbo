@@ -359,7 +359,7 @@ series is fetched by the Lambda and embedded in the file.
   stablecoin on this tab.
 - Protocol-owned liquidity is "protocol-owned", not "locked": UniPoolerV2 and the Uniboost
   dispatchers have an owner-only `rescueERC20`.
-- `yarn deploy` must keep `--exclude "tvl.json"`, or every UI deploy deletes the live file.
+- `scripts/deploy.sh` (`yarn deploy`) must keep `--exclude "tvl.json"`, or every UI deploy deletes the live file.
 
 ## Questions?
 

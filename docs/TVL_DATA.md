@@ -22,7 +22,7 @@ has history from 2026-05-03.
 
 ## Wiring that keeps it alive
 
-- **Deploy exclude.** The root `package.json` `deploy` script passes `--exclude "tvl.json"` to
+- **Deploy exclude.** `scripts/deploy.sh` (run by `yarn deploy`) passes `--exclude "tvl.json"` to
   the second `aws s3 sync … --delete`. Without it, every UI deploy deletes the live file and the
   history is lost (the Lambda only re-creates today's day, plus whatever a backfill restores).
 - **Dev proxy.** `vite.config.ts` proxies `/tvl.json` to `https://phoenixdefi.app`.
