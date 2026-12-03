@@ -239,7 +239,7 @@ describe('StepLockPanelMock — lapsed lock', () => {
 
     expect(screen.getByTestId('step-lock-form')).toBeInTheDocument();
     expect(screen.getByTestId('steps-arrived')).toHaveTextContent('6');
-    expect(btn('Locking reopens after the next mint')).toBeDisabled();
+    expect(btn('Reopens after next mint')).toBeDisabled();
     expect(screen.getByTestId('step-lock-total-hint')).toHaveTextContent(
       'Pick now; locking reopens after the next mint and the cooldown.'
     );

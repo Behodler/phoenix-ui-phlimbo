@@ -173,7 +173,7 @@ export default function StepLockPanelMock() {
 
   const lockDisabled = total === 0 || tooMany || tooFew || inCooldown || isLapsed;
   const lockLabel = isLapsed
-    ? 'Locking reopens after the next mint'
+    ? 'Reopens after next mint'
     : total === 0
       ? 'Choose protocol NFTs'
       : `Lock up to ${afterTotal} step${pl(afterTotal)}`;
