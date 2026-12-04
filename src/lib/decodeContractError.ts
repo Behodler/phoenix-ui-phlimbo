@@ -14,6 +14,28 @@ export interface DecodedContractError {
   userRejected: boolean;
 }
 
+function shortAddress(value: unknown): string {
+  const s = String(value ?? '');
+  return /^0x[0-9a-fA-F]{40}$/.test(s) ? `${s.slice(0, 6)}…${s.slice(-4)}` : s || 'another wallet';
+}
+
+/** A unix timestamp (seconds) as a local date-time, e.g. `4 Dec 2026, 14:05`. */
+function formatUnixTime(value: unknown): string {
+  try {
+    const secs = typeof value === 'bigint' ? Number(value) : Number(value);
+    if (!Number.isFinite(secs) || secs <= 0) return 'later';
+    return new Date(secs * 1000).toLocaleString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return 'later';
+  }
+}
+
 /**
  * Custom errors we can explain better than their raw name.
  *
@@ -55,6 +77,33 @@ const ERROR_MESSAGES: Record<string, (args: readonly unknown[]) => string> = {
     'The discount batch minter is not configured yet. This is a deployment issue, not something you can retry.',
   BatchMint__BonusTokenMismatch: () =>
     'The minter\'s token list changed while you were signing. Refresh and try again.',
+
+  // --- BatchNFTMinterNudgeDiscountLockable (story 107) ---------------------
+  BatchMint__UnpauseSettleFailed: () =>
+    'The discount batch minter could not settle its pending stream while unpausing. Nothing changed; try again later.',
+
+  // --- StepLockGate (Step Lock panel, story 107) ---------------------------
+  StepLock__Locked: (args) =>
+    `${shortAddress(args[0])} holds a live lock on the next ${String(args[1] ?? '?')} steps. Only they can mint the discount batch until it ends.`,
+  StepLock__RelockCooldown: (args) =>
+    `Locking is cooling down after the last lock ended. A new lock is allowed from ${formatUnixTime(args[0])}.`,
+  StepLock__LockRecorded: (args) =>
+    `The previous lock by ${shortAddress(args[0])} has lapsed but is still recorded. Locking reopens after the next mint.`,
+  StepLock__WouldBeLapsed: (args) =>
+    `${String(args[0] ?? '?')} steps have already arrived, more than the ${String(args[1] ?? '?')} you are locking. Lock at least ${String(args[0] ?? '?')} steps.`,
+  StepLock__ExceedsMaxReserved: (args) =>
+    `A lock holds at most ${String(args[1] ?? '?')} steps (you asked for ${String(args[0] ?? '?')}). Lock fewer protocol NFTs.`,
+  StepLock__ExceedsMaxFreePerBatch: (args) =>
+    `A lock must stay below the batch limit of ${String(args[1] ?? '?')} free NFTs (you asked for ${String(args[0] ?? '?')}). Lock fewer protocol NFTs.`,
+  StepLock__NotEnabled: () => 'Step locking is switched off right now. Nothing was locked.',
+  StepLock__NothingOwed: () => 'There are no protocol NFTs to collect for this wallet.',
+  StepLock__OperatorNotHolder: () =>
+    'Protocol NFTs can only be locked by the wallet that holds them, sent directly from that wallet.',
+  StepLock__IndexNotAccepted: (args) =>
+    `NFT ${String(args[0] ?? '')} cannot be used to lock. Use EYE Ignition, Smouldering Scarcity or Flax Wild Fire.`,
+  StepLock__ZeroSteps: () => 'Choose at least one protocol NFT to lock.',
+  StepLock__NotActiveGate: () =>
+    'This step lock is not the one the discount batch minter uses. This is a deployment issue, not something you can retry.',
 
   // --- NudgeStreamer -------------------------------------------------------
   NudgeStreamer__NotRegistered: () => 'No reward stream is registered for this minter and token.',

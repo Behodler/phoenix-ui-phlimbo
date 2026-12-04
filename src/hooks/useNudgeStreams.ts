@@ -5,6 +5,7 @@ import { useReadContract, useReadContracts } from 'wagmi';
 import { batchNftMinterNudgeDiscountAbi, nudgeStreamerAbi } from '@behodler/phase2-wagmi-hooks';
 import { useContractAddresses } from '../contexts/ContractAddressContext';
 import { nudgeTokenMeta } from '../data/nudgeTokenMeta';
+import { activeDiscountMinter } from '../lib/discountMinter';
 
 export interface NudgeStream {
   address: Address;
@@ -22,7 +23,10 @@ export interface NudgeStream {
 
 export interface UseNudgeStreamsResult {
   streams: NudgeStream[];
-  /** `NudgeDiscountBatchMinter`, or undefined when it is the zero address on this chain. */
+  /**
+   * The active discount minter (`NudgeDiscountLockableBatchMinter`, falling back
+   * to `NudgeDiscountBatchMinter`), or undefined when neither is deployed.
+   */
   minterAddress: Address | undefined;
   /** The streamer as the minter reports it, or undefined when none is wired. */
   streamerAddress: Address | undefined;
@@ -31,17 +35,19 @@ export interface UseNudgeStreamsResult {
 }
 
 /**
- * Per-token NudgeStreamer streams into `BatchNFTMinterNudgeDiscount`, the live
- * whale-discount minter. The token set is the minter's own `getNudgeTokens()`
+ * Per-token NudgeStreamer streams into the live whale-discount minter
+ * (`BatchNFTMinterNudgeDiscountLockable` where deployed, else
+ * `BatchNFTMinterNudgeDiscount`; see `activeDiscountMinter`). The token set is the minter's own `getNudgeTokens()`
  * whitelist (bonus tokens plus the discount token), never a UI list.
  *
  * Every figure is block-attested; this hook does no extrapolation.
  */
 export function useNudgeStreams(): UseNudgeStreamsResult {
   const { addresses } = useContractAddresses();
-  const rawMinter = addresses?.NudgeDiscountBatchMinter as Address | undefined;
-  const minterAddress =
-    rawMinter && rawMinter.toLowerCase() !== zeroAddress ? rawMinter : undefined;
+  // Story 107: the lockable successor when deployed, else the original minter.
+  // Both expose the same `getNudgeTokens()` / `nudgeStreamer()` signatures, so
+  // the original ABI reads either.
+  const { address: minterAddress } = activeDiscountMinter(addresses);
 
   const {
     data: whitelistRaw,

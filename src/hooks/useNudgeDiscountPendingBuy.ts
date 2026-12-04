@@ -2,13 +2,13 @@ import { useReadContracts } from 'wagmi';
 import { batchNftMinterNudgeDiscountAbi } from '@behodler/phase2-wagmi-hooks';
 import { useContractAddresses } from '../contexts/ContractAddressContext';
 import { usePolling } from '../contexts/PollingContext';
-import { liveAddress } from '../lib/liveAddress';
+import { activeDiscountMinter } from '../lib/discountMinter';
 
 /** Same heartbeat as `useDiscountBatchMinter`, gated on real-time updates. */
 const PENDING_BUY_REFRESH_INTERVAL_MS = 12_000;
 
 export interface NudgeDiscountPendingBuyState {
-  /** False when `NudgeDiscountBatchMinter` is missing or the zero address. */
+  /** False when neither `NudgeDiscountLockableBatchMinter` nor `NudgeDiscountBatchMinter` is deployed. */
   active: boolean;
   isLoading: boolean;
   isError: boolean;
@@ -30,7 +30,9 @@ export function useNudgeDiscountPendingBuy(): NudgeDiscountPendingBuyState {
   const { addresses } = useContractAddresses();
   const { isPollingEnabled } = usePolling();
 
-  const minter = liveAddress(addresses?.NudgeDiscountBatchMinter);
+  // Story 107: the lockable successor when deployed, else the original minter
+  // (identical `pendingBuyUSDC` / `pendingStakerPhUSD` / `burnPercent` getters).
+  const { address: minter } = activeDiscountMinter(addresses);
   const active = !!minter;
   const refetchInterval = isPollingEnabled ? PENDING_BUY_REFRESH_INTERVAL_MS : false;
 

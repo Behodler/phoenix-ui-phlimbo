@@ -21,6 +21,14 @@ const CYAN_BORDER = 'oklch(78% 0.13 220 / 0.45)';
 const CYAN_FILL = 'oklch(78% 0.13 220 / 0.08)';
 const BOOST_FILL = 'oklch(78% 0.13 220 / 0.16)';
 
+/** Step-lock banner colours, from the story-106 canvas (`lockBannerStyle`). */
+const LOCK_MINE = { background: '#0f2c1f', border: '1px solid #3fae7a', color: '#bfe9d3' };
+const LOCK_OTHER = { background: '#2a1a08', border: '1px solid #f0a24a', color: '#f6c48a' };
+
+const pl = (n: number): string => (n === 1 ? '' : 's');
+
+const shortAddress = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
 function formatUsds(raw: bigint, decimals: number): string {
   return Number(formatUnits(raw, decimals)).toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -49,6 +57,8 @@ function ctaLabel(
   switch (blocker) {
     case 'paused':
       return 'Minting paused';
+    case 'locked-out':
+      return 'Locked';
     case 'no-discount':
       return 'Mint';
     case 'disconnected':
@@ -134,7 +144,7 @@ function LoadingCard() {
  * not shown.
  */
 export default function WhaleMockPanel() {
-  const { status, quote, config, fund, fundReadAtMs, bonus, payment, maxPaymentRaw, blocker, phase, mint } =
+  const { status, quote, config, fund, fundReadAtMs, bonus, payment, maxPaymentRaw, blocker, phase, mint, mode, lock } =
     useDiscountBatchMinter();
 
   const display = useMemo(
@@ -154,7 +164,8 @@ export default function WhaleMockPanel() {
 
   // Next-discount-NFT strip: loaded body, below the batch cap. The hook adds the
   // fund checks (fund present, nextStepUSDC > 0).
-  const loaded = (status === 'ready' || status === 'no-discount') && !!quote && !!config && !!payment;
+  const loaded =
+    (status === 'ready' || status === 'no-discount' || status === 'locked-out') && !!quote && !!config && !!payment;
   const belowCap = !(status === 'ready' && quote && config && quote.free >= config.maxFreePerBatch);
   const nextNft = useNextDiscountNft({
     enabled: loaded && belowCap,
@@ -190,6 +201,19 @@ export default function WhaleMockPanel() {
   );
   const capReached = ready && quote.free >= config.maxFreePerBatch;
   const boosted = ready && quote.boost > 0;
+
+  // Step lock (story 107): one button. The live holder's mint is the claim;
+  // everyone else is locked out while the lock holds free NFTs.
+  const claiming = mode === 'claim' && !!lock;
+  const lockedOut = mode === 'locked-out';
+  const reserved = lock?.reserved ?? 0;
+  const lockHolder = lock && lock.holder !== '0x0000000000000000000000000000000000000000' ? lock.holder : undefined;
+  // The claim burns k = free steps in all (the compulsory one included); the rest of the escrow is owed back.
+  const claimSteps = claiming ? Math.min(quote.free, reserved) : 0;
+  const earlyClaim = claiming && claimSteps < reserved;
+  const readyLabel = claiming
+    ? `Mint ${claimSteps} free LSP${pl(claimSteps)}`
+    : `Mint ${quote.total} NFTs for ${paidCost} ${PAYMENT_SYMBOL}`;
 
   const amountWithSymbol = (amount: string) => (
     <>
@@ -463,7 +487,7 @@ export default function WhaleMockPanel() {
                   className="m-0 text-[22px] font-bold tracking-tight text-foreground"
                   data-testid="whale-mock-headline"
                 >
-                  No discount batch available right now
+                  {lockedOut ? 'The discount batch is locked right now' : 'No discount batch available right now'}
                 </h2>
               </div>
             )}
@@ -485,6 +509,17 @@ export default function WhaleMockPanel() {
 
             {/* 8. CTA */}
             <div className="flex flex-wrap items-center gap-3.5 pt-4 border-t border-[rgba(255,255,255,0.12)]">
+              {(claiming || (lockedOut && lockHolder)) && (
+                <div
+                  className="w-full rounded-lg px-3.5 py-2.5 text-[13px] font-semibold"
+                  style={claiming ? LOCK_MINE : LOCK_OTHER}
+                  data-testid="whale-lock-banner"
+                >
+                  {claiming
+                    ? `Your lock holds ${reserved} steps: only you can mint this batch.`
+                    : `Locked by ${shortAddress(lockHolder ?? '')} for ${reserved} steps. Opens to everyone if step ${reserved + 1} arrives before they mint.`}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => void mint()}
@@ -492,14 +527,22 @@ export default function WhaleMockPanel() {
                 className="phoenix-btn-primary whitespace-nowrap !rounded-md !text-[13px] disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="whale-mock-cta"
               >
-                {ctaLabel(
-                  blocker,
-                  phase,
-                  PAYMENT_SYMBOL,
-                  `Mint ${quote.total} NFTs for ${paidCost} ${PAYMENT_SYMBOL}`
-                )}
+                {ctaLabel(blocker, phase, PAYMENT_SYMBOL, readyLabel)}
               </button>
-              {config.paused ? (
+              {claiming && (
+                <span className="w-full text-[13px] leading-normal text-foreground" data-testid="whale-mint-note">
+                  {earlyClaim
+                    ? `Minting now uses ${claimSteps} of your ${reserved} locked steps and ends your lock. ${reserved - claimSteps} protocol NFT${pl(reserved - claimSteps)} come back to you to withdraw.`
+                    : `All ${reserved} locked steps have arrived. Minting ends your lock.`}
+                </span>
+              )}
+              {lockedOut ? (
+                <span className="text-xs text-muted-foreground" data-testid="whale-mock-locked-out">
+                  {lockHolder
+                    ? `Free NFTs are locked by ${shortAddress(lockHolder)} — available again when their lock ends.`
+                    : 'Free NFTs are locked by another wallet — available again when their lock ends.'}
+                </span>
+              ) : config.paused ? (
                 <span className="text-xs text-muted-foreground" data-testid="whale-mock-paused">
                   Discount batch minting is paused right now.
                 </span>

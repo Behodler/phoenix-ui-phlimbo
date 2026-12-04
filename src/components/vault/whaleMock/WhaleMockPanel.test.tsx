@@ -66,12 +66,15 @@ function live(overrides: {
   maxBoost?: number;
   cap?: number;
   paused?: boolean;
-} & Partial<Pick<DiscountBatchMinterState, 'status' | 'blocker' | 'phase'>> = {}): DiscountBatchMinterState {
+} & Partial<Pick<DiscountBatchMinterState, 'status' | 'blocker' | 'phase' | 'mode' | 'lock'>> = {}): DiscountBatchMinterState {
   const { free = 12, total = 24, paid = 12, boost = 0, effectivePercent = 50, maxBoost = 0, cap = 50, paused = false } = overrides;
   const paidCostRaw = BigInt(paid) * 100n * ONE;
   return {
     status: overrides.status ?? (total > 0 ? 'ready' : 'no-discount'),
     minter: '0x4914000000000000000000000000000000089c1a',
+    lockable: true,
+    lock: overrides.lock,
+    mode: overrides.mode ?? 'public',
     quote: {
       totalRaw: BigInt(total),
       freeRaw: BigInt(free),
@@ -478,5 +481,83 @@ describe('WhaleMockPanel — next discount NFT strip', () => {
     rerender(<WhaleMockPanel />);
     expect(bar()).toHaveAttribute('aria-valuenow', '0');
     expect(screen.getByTestId('whale-next-nft-countdown').textContent).toMatch(/^12:00:0[01]$/);
+  });
+});
+
+describe('WhaleMockPanel — step lock (story 107)', () => {
+  const HOLDER = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8' as const;
+  const OTHER = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC' as const;
+
+  it('a. holder claim: banner, claim label, early-mint note, enabled button that mints', () => {
+    hook.value = live({ free: 3, total: 6, paid: 3, mode: 'claim', lock: { holder: HOLDER, reserved: 5, live: true } });
+    render(<WhaleMockPanel />);
+    expect(screen.getByTestId('whale-lock-banner')).toHaveTextContent(
+      'Your lock holds 5 steps: only you can mint this batch.'
+    );
+    const cta = screen.getByTestId('whale-mock-cta');
+    expect(cta).toHaveTextContent('Mint 3 free LSPs');
+    expect(cta).toBeEnabled();
+    expect(screen.getByTestId('whale-mint-note')).toHaveTextContent(
+      'Minting now uses 3 of your 5 locked steps and ends your lock. 2 protocol NFTs come back to you to withdraw.'
+    );
+    fireEvent.click(cta);
+    expect(mint).toHaveBeenCalledTimes(1);
+  });
+
+  it('a. holder claim with every locked step arrived: the "all arrived" note', () => {
+    hook.value = live({ free: 5, total: 10, paid: 5, mode: 'claim', lock: { holder: HOLDER, reserved: 5, live: true } });
+    render(<WhaleMockPanel />);
+    expect(screen.getByTestId('whale-mock-cta')).toHaveTextContent('Mint 5 free LSPs');
+    expect(screen.getByTestId('whale-mint-note')).toHaveTextContent(
+      'All 5 locked steps have arrived. Minting ends your lock.'
+    );
+  });
+
+  it('b. locked out: disabled "Locked" button, orange banner and the locked-by message', () => {
+    hook.value = live({
+      free: 0,
+      total: 0,
+      paid: 0,
+      status: 'locked-out',
+      blocker: 'locked-out',
+      mode: 'locked-out',
+      lock: { holder: OTHER, reserved: 4, live: true },
+    });
+    render(<WhaleMockPanel />);
+    expect(screen.getByTestId('whale-mock-headline')).toHaveTextContent('The discount batch is locked right now');
+    const cta = screen.getByTestId('whale-mock-cta');
+    expect(cta).toHaveTextContent('Locked');
+    expect(cta).toBeDisabled();
+    expect(screen.getByTestId('whale-lock-banner')).toHaveTextContent(
+      'Locked by 0x3C44…93BC for 4 steps. Opens to everyone if step 5 arrives before they mint.'
+    );
+    expect(screen.getByTestId('whale-mock-locked-out')).toHaveTextContent(
+      'Free NFTs are locked by 0x3C44…93BC — available again when their lock ends.'
+    );
+    expect(screen.queryByTestId('whale-mint-note')).not.toBeInTheDocument();
+  });
+
+  it('c. no lock: the ordinary whale label, no banner, no note', () => {
+    hook.value = live();
+    render(<WhaleMockPanel />);
+    expect(screen.getByTestId('whale-mock-cta')).toHaveTextContent('Mint 24 NFTs for 1,200.00 USDS');
+    expect(screen.queryByTestId('whale-lock-banner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('whale-mint-note')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('whale-mock-locked-out')).not.toBeInTheDocument();
+  });
+
+  it('c. lapsed lock (recorded, not live): public behaviour', () => {
+    hook.value = live({ mode: 'public', lock: { holder: OTHER, reserved: 3, live: false } });
+    render(<WhaleMockPanel />);
+    expect(screen.getByTestId('whale-mock-cta')).toHaveTextContent('Mint 24 NFTs for 1,200.00 USDS');
+    expect(screen.getByTestId('whale-mock-cta')).toBeEnabled();
+    expect(screen.queryByTestId('whale-lock-banner')).not.toBeInTheDocument();
+  });
+
+  it('c. fallback minter (not lockable): unchanged whale behaviour', () => {
+    hook.value = { ...live(), lockable: false, lock: undefined, mode: 'public' };
+    render(<WhaleMockPanel />);
+    expect(screen.getByTestId('whale-mock-cta')).toHaveTextContent('Mint 24 NFTs for 1,200.00 USDS');
+    expect(screen.queryByTestId('whale-lock-banner')).not.toBeInTheDocument();
   });
 });

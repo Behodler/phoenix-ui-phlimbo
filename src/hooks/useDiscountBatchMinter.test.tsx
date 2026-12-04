@@ -33,9 +33,12 @@ function reads({
   paused = false,
   bonus = BONUS as readonly string[],
   discountToken = DISCOUNT_TOKEN as string,
+  lockedOut = undefined as boolean | undefined,
 } = {}): Reads {
+  const preview = [free, total, paid, paidCost, 0n, 999n * ONE, 7_000_000n];
   return [
-    [free, total, paid, paidCost, 0n, 999n * ONE, 7_000_000n],
+    // previewBatchFor (lockable minter) appends `lockedOut`.
+    lockedOut === undefined ? preview : [...preview, lockedOut],
     [0n, boost, effective, 1_000_000n],
     discountPercent,
     cap,
@@ -50,6 +53,10 @@ function reads({
 
 const state = vi.hoisted(() => ({
   minter: '' as string,
+  lockableMinter: undefined as string | undefined,
+  gate: undefined as string | undefined,
+  lockInfo: undefined as readonly [string, bigint, boolean] | undefined,
+  lockReadEnabled: [] as (boolean | undefined)[],
   wallet: '' as string | undefined,
   reads: undefined as Reads | undefined,
   freshReads: undefined as Reads | undefined,
@@ -82,6 +89,11 @@ vi.mock('wagmi', () => ({
   useAccount: () => ({ address: state.wallet }),
   usePublicClient: () => ({ waitForTransactionReceipt: fns.waitForTransactionReceipt, readContract: vi.fn() }),
   useWriteContract: () => ({ writeContractAsync: fns.writeContractAsync }),
+  useReadContract: ({ functionName, query }: { functionName: string; query?: { enabled?: boolean } }) => {
+    if (functionName === 'lockInfo') state.lockReadEnabled.push(query?.enabled);
+    if (query?.enabled === false || functionName !== 'lockInfo') return { data: undefined, refetch: vi.fn() };
+    return { data: state.lockInfo, refetch: vi.fn() };
+  },
   useReadContracts: ({ contracts, query }: { contracts: { functionName: string }[]; query?: { enabled?: boolean } }) => {
     state.readsEnabled.push(query?.enabled);
     state.readContracts.push(contracts);
@@ -100,7 +112,13 @@ vi.mock('wagmi', () => ({
 
 vi.mock('../contexts/ContractAddressContext', () => ({
   useContractAddresses: () => ({
-    addresses: { NudgeDiscountBatchMinter: state.minter, USDS, USDC: '0x00000000000000000000000000000000000000c6' },
+    addresses: {
+      NudgeDiscountBatchMinter: state.minter,
+      NudgeDiscountLockableBatchMinter: state.lockableMinter,
+      StepLockGate: state.gate,
+      USDS,
+      USDC: '0x00000000000000000000000000000000000000c6',
+    },
     networkType: 'local',
   }),
 }));
@@ -152,6 +170,10 @@ function batchMintedLog(free: bigint, paid: bigint) {
 beforeEach(() => {
   vi.clearAllMocks();
   state.minter = MINTER;
+  state.lockableMinter = undefined;
+  state.gate = undefined;
+  state.lockInfo = undefined;
+  state.lockReadEnabled = [];
   state.wallet = WALLET;
   state.reads = reads();
   state.shownBonus = [];
@@ -377,5 +399,119 @@ describe('useDiscountBatchMinter — mint', () => {
     const titles = fns.addToast.mock.calls.map((c) => c[0].title);
     expect(titles).toContain('Mint Failed');
     expect(titles).not.toContain('Discount Batch Minted');
+  });
+});
+
+describe('useDiscountBatchMinter — lockable minter and step lock (story 107)', () => {
+  const LOCKABLE = '0xc4fe39a1588807cff8d8897050c39f065ebab0b8';
+  const GATE = '0xa4ae77554847958ac0854f06601267c9f9c75dfd';
+  const OTHER = '0x00000000000000000000000000000000000000e7';
+
+  beforeEach(() => {
+    state.lockableMinter = LOCKABLE;
+    state.gate = GATE;
+    state.reads = reads({ lockedOut: false });
+  });
+
+  it('prefers the lockable minter and quotes with previewBatchFor(wallet)', () => {
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    expect(result.current.minter).toBe(LOCKABLE);
+    expect(result.current.lockable).toBe(true);
+    const first = state.readContracts.at(-1)?.[0] as unknown as { functionName: string; args: unknown[]; address: string };
+    expect(first.functionName).toBe('previewBatchFor');
+    expect(first.args).toEqual([WALLET]);
+    expect(first.address).toBe(LOCKABLE);
+    expect(state.lockReadEnabled.at(-1)).toBe(true);
+  });
+
+  it('fallback: lockable key zero → original minter, previewBatch, no lockInfo read', () => {
+    state.lockableMinter = zeroAddress;
+    state.reads = reads();
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    expect(result.current.minter).toBe(MINTER);
+    expect(result.current.lockable).toBe(false);
+    expect(state.readContracts.at(-1)?.[0].functionName).toBe('previewBatch');
+    expect(state.lockReadEnabled.every((e) => e === false)).toBe(true);
+    expect(result.current.mode).toBe('public');
+  });
+
+  it('a. holder claim: the wallet holds a live lock with free > 0 → mode claim, no blocker', () => {
+    state.lockInfo = [WALLET, 5n, true];
+    state.reads = reads({ free: 3n, total: 6n, paid: 3n, paidCost: 300n * ONE, lockedOut: false });
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    expect(result.current.mode).toBe('claim');
+    expect(result.current.lock).toEqual({ holder: WALLET, reserved: 5, live: true });
+    expect(result.current.status).toBe('ready');
+    expect(result.current.blocker).toBeNull();
+  });
+
+  it('a. holder claim mints on the lockable minter with the previewBatchFor values', async () => {
+    state.lockInfo = [WALLET, 5n, true];
+    state.reads = reads({ free: 3n, total: 6n, paid: 3n, paidCost: 300n * ONE, lockedOut: false });
+    state.allowance = 10n ** 30n;
+    state.receiptLogs = [];
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    await act(async () => {
+      await result.current.mint();
+    });
+    const call = fns.writeContractAsync.mock.calls[0][0];
+    expect(call.address).toBe(LOCKABLE);
+    expect(call.functionName).toBe('batchMint');
+    expect(call.args).toEqual([6n, 0, WALLET, maxPaymentFor(300n * ONE), BONUS, [5n * ONE, 7n * ONE]]);
+    const success = fns.addToast.mock.calls.map((c) => c[0]).find((t) => t.type === 'success');
+    expect(success.title).toBe('Lock Claimed');
+  });
+
+  it('a. a lapsed lock held by this wallet is not a claim (public batch)', () => {
+    state.lockInfo = [WALLET, 2n, false];
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    expect(result.current.mode).toBe('public');
+    expect(result.current.blocker).toBeNull();
+  });
+
+  it('b. locked out: previewBatchFor(wallet).lockedOut → status locked-out, blocker locked-out', () => {
+    state.lockInfo = [OTHER, 4n, true];
+    state.reads = reads({ free: 0n, total: 0n, paid: 0n, paidCost: 0n, lockedOut: true });
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    expect(result.current.status).toBe('locked-out');
+    expect(result.current.blocker).toBe('locked-out');
+    expect(result.current.mode).toBe('locked-out');
+  });
+
+  it('b. a lock appearing between quote and signature stops the mint', async () => {
+    state.freshReads = reads({ free: 0n, total: 0n, paid: 0n, paidCost: 0n, lockedOut: true });
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    await act(async () => {
+      await result.current.mint();
+    });
+    expect(fns.writeContractAsync).not.toHaveBeenCalled();
+    expect(fns.addToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning', title: 'Batch Locked' }));
+  });
+
+  it('c. no lock: public batch, ordinary success toast', async () => {
+    state.allowance = 10n ** 30n;
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    expect(result.current.mode).toBe('public');
+    await act(async () => {
+      await result.current.mint();
+    });
+    expect(fns.writeContractAsync.mock.calls[0][0].address).toBe(LOCKABLE);
+    const success = fns.addToast.mock.calls.map((c) => c[0]).find((t) => t.type === 'success');
+    expect(success.title).toBe('Discount Batch Minted');
+  });
+
+  it('disconnected: previewBatchFor is read for the zero address', () => {
+    state.wallet = undefined;
+    renderHook(() => useDiscountBatchMinter());
+    const first = state.readContracts.at(-1)?.[0] as unknown as { args: unknown[] };
+    expect(first.args).toEqual([zeroAddress]);
+  });
+
+  it('gate zero address: no lockInfo read, mode stays public', () => {
+    state.gate = zeroAddress;
+    const { result } = renderHook(() => useDiscountBatchMinter());
+    expect(state.lockReadEnabled.every((e) => e === false)).toBe(true);
+    expect(result.current.lock).toBeUndefined();
+    expect(result.current.mode).toBe('public');
   });
 });

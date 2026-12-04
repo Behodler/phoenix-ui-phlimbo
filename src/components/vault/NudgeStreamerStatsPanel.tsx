@@ -83,9 +83,9 @@ function formatRemaining(bufferRaw: bigint, decimals: number): string {
 }
 
 /**
- * Admin read-only view of the NudgeStreamer's per-token streams into
- * `BatchNFTMinterNudgeDiscount` (`NudgeDiscountBatchMinter`), the live
- * whale-discount minter.
+ * Admin read-only view of the NudgeStreamer's per-token streams into the live
+ * whale-discount minter: `NudgeDiscountLockableBatchMinter` (fed by
+ * NudgeStreamerV2) where deployed, else `NudgeDiscountBatchMinter` (story 107).
  *
  * The token set comes from that minter's `getNudgeTokens()` via
  * `useNudgeStreams`, so it adapts per chain on its own. Nothing here is
@@ -118,7 +118,7 @@ export default function NudgeStreamerStatsPanel() {
 
       {!minterAddress ? (
         <p className="text-sm text-muted-foreground">
-          NudgeDiscountBatchMinter not deployed on this chain.
+          No discount batch minter deployed on this chain.
         </p>
       ) : !streamerAddress ? (
         <p className="text-sm text-muted-foreground">
