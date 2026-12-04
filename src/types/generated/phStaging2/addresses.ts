@@ -1,5 +1,5 @@
-// Copied from phStaging2 server/deployments/addresses.ts @ 3c52e101617c8b77b32847ba0f435558cb9fcd4e. Do not edit locally; re-sync by re-copying.
-// Generated interface from local.json on 2026-11-21T21:26:27.995Z
+// Copied from phStaging2 server/deployments/addresses.ts @ 9fe9f576c7fc6e3104ca72741c58e733fe7b791c. Do not edit locally; re-sync by re-copying.
+// Generated interface from local.json on 2026-12-03T11:38:59.173Z
 // Chain ID: 31337 (anvil)
 // This interface can be copied directly into UI projects
 
@@ -67,5 +67,9 @@ export interface ContractAddresses {
   NFTBonfire: string;
   NudgeDiscountBatchMinter: string;
   AntimatterBooster: string;
+  NudgeStreamerV2: string;
+  NudgeDiscountLockableBatchMinter: string;
+  StepLockGate: string;
+  UsdcToWbtcAccumulator: string;
   BalancerLPMigrator: string;
 }

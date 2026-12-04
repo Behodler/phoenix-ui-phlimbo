@@ -1,5 +1,5 @@
-// Copied from phStaging2 server/deployments/sepolia-addresses.ts @ 2d1123b4fdc042def7d19831d3b61d2cd846cb89. Do not edit locally; re-sync by re-copying.
-// Generated from sepolia.json on 2026-11-18T10:04:26.550Z
+// Copied from phStaging2 server/deployments/sepolia-addresses.ts @ 9fe9f576c7fc6e3104ca72741c58e733fe7b791c. Do not edit locally; re-sync by re-copying.
+// Generated from sepolia.json on 2026-11-28T13:11:37.090Z
 // Chain ID: 11155111 (sepolia)
 
 import type { ContractAddresses } from './addresses';
@@ -68,6 +68,10 @@ export const sepoliaAddresses: ContractAddresses = {
   NFTBonfire: "0xE8BF2F9ed72F340238CB9F5CdD2e0BB6D7EB3fCA",
   NudgeDiscountBatchMinter: "0x3f4979F4B69CA913E6bc33111331CAd3A6983297",
   AntimatterBooster: "0x0000000000000000000000000000000000000000",
+  NudgeStreamerV2: "0x0000000000000000000000000000000000000000",
+  NudgeDiscountLockableBatchMinter: "0x0000000000000000000000000000000000000000",
+  StepLockGate: "0x0000000000000000000000000000000000000000",
+  UsdcToWbtcAccumulator: "0x0000000000000000000000000000000000000000",
   BalancerLPMigrator: "0x0000000000000000000000000000000000000000",
 };
 

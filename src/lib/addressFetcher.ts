@@ -105,6 +105,10 @@ export async function fetchLocalAddresses(): Promise<ContractAddresses> {
       PhlimboV3: data.PhlimboV3 || '0x0000000000000000000000000000000000000000',
       YieldStrategyDolaLegacy: data.YieldStrategyDolaLegacy || '0x0000000000000000000000000000000000000000',
       SDOLA: data.SDOLA || '0x0000000000000000000000000000000000000000',
+      NudgeStreamerV2: data.NudgeStreamerV2 || '0x0000000000000000000000000000000000000000',
+      NudgeDiscountLockableBatchMinter: data.NudgeDiscountLockableBatchMinter || '0x0000000000000000000000000000000000000000',
+      StepLockGate: data.StepLockGate || '0x0000000000000000000000000000000000000000',
+      UsdcToWbtcAccumulator: data.UsdcToWbtcAccumulator || '0x0000000000000000000000000000000000000000',
     }
     log.debug('📡 fetchLocalAddresses: Mapped addresses:', addresses)
 
