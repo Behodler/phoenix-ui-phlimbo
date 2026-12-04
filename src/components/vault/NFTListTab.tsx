@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useToast } from '../ui/ToastProvider';
 import SegmentedControl from '../ui/SegmentedControl';
-import { nftStaticConfig, tokenPrefixToPriceKey } from '../../data/nftMockData';
+import { nftStaticConfig, resolveNftPaymentToken, resolveNftStaticConfig } from '../../data/nftMockData';
 import type { NFTData } from '../../data/nftMockData';
 import { useNFTPrices } from '../../hooks/useNFTPrices';
 import { useMinterPageView, type TokenMintData } from '../../hooks/useMinterPageView';
@@ -39,7 +39,10 @@ export default function NFTListTab({
 
   // Merge static config with live contract data
   const nftDataList: NFTData[] = useMemo(() => {
-    return nftStaticConfig.filter((config) => !config.hideFromMint).map((config) => {
+    return nftStaticConfig.filter((c) => !c.hideFromMint).map((staticConfig) => {
+      // Bitcoin Buildup's payment token depends on the address book (USDC once
+      // the UsdcToWbtcAccumulator is live, WBTC before), so resolve it first.
+      const config = resolveNftStaticConfig(staticConfig, addresses);
       // Index by prefix tolerantly: mock-only NFTs (e.g. USDC / Reservoir
       // Ratchet) have no on-chain MinterPageView field, so this resolves to
       // undefined and the defaults below apply.
@@ -59,18 +62,22 @@ export default function NFTListTab({
         dispatcherIndex: tokenData?.dispatcherIndex ?? 0,
       };
     });
-  }, [minterData]);
+  }, [minterData, addresses]);
+
+  // useNFTPrices key for a row's payment token (USDC for Bitcoin Buildup once
+  // the accumulator is live, BTC before).
+  const priceKeyOf = (prefix: string) => resolveNftPaymentToken(prefix, addresses).priceKey;
 
   // Sort by total dollar value ascending: price * USD price
   const sortedNfts = useMemo(() => {
     return [...nftDataList].sort((a, b) => {
-      const priceKeyA = tokenPrefixToPriceKey[a.tokenPrefix] ?? a.tokenPrefix;
-      const priceKeyB = tokenPrefixToPriceKey[b.tokenPrefix] ?? b.tokenPrefix;
+      const priceKeyA = resolveNftPaymentToken(a.tokenPrefix, addresses).priceKey;
+      const priceKeyB = resolveNftPaymentToken(b.tokenPrefix, addresses).priceKey;
       const aValue = parseFloat(a.price) * (prices[priceKeyA] ?? 0);
       const bValue = parseFloat(b.price) * (prices[priceKeyB] ?? 0);
       return aValue - bValue;
     });
-  }, [nftDataList, prices]);
+  }, [nftDataList, prices, addresses]);
 
   // Keep selectedNft in sync with fresh minterData after refetch.
   // Without this, the modal holds a stale snapshot with old allowanceRaw/balanceRaw,
@@ -178,7 +185,7 @@ export default function NFTListTab({
           {/* NFT List */}
           <div className="flex flex-col gap-2 max-w-4xl mx-auto">
             {sortedNfts.map((nft) => {
-              const priceKey = tokenPrefixToPriceKey[nft.tokenPrefix] ?? nft.tokenPrefix;
+              const priceKey = priceKeyOf(nft.tokenPrefix);
               return (
                 <NFTListItem
                   key={nft.id}
@@ -195,7 +202,7 @@ export default function NFTListTab({
             isOpen={isModalOpen}
             onClose={handleCloseModal}
             nft={selectedNft}
-            price={selectedNft ? (prices[tokenPrefixToPriceKey[selectedNft.tokenPrefix] ?? selectedNft.tokenPrefix] ?? null) : null}
+            price={selectedNft ? (prices[priceKeyOf(selectedNft.tokenPrefix)] ?? null) : null}
             onMintSuccess={handleMintSuccess}
             refetchMinterData={refetchMinterData}
           />

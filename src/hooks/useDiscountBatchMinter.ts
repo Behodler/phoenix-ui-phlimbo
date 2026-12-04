@@ -17,7 +17,7 @@ import {
   useDiscountBonusTokens,
   type DiscountBonusTokensResult,
 } from './useDiscountBonusTokens';
-import { tokenPrefixToAddressKey } from '../data/nftMockData';
+import { resolveNftPaymentToken } from '../data/nftMockData';
 import { decodeContractError } from '../lib/decodeContractError';
 import { liveAddress } from '../lib/liveAddress';
 import { activeDiscountMinter } from '../lib/discountMinter';
@@ -321,7 +321,7 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
     const match = rows.find(([, row]) => row?.dispatcherIndex === config.dispatcherIndex);
     if (!match) return undefined;
     const [prefix, row] = match;
-    const addressKey = tokenPrefixToAddressKey[prefix] as keyof ContractAddresses | undefined;
+    const addressKey = resolveNftPaymentToken(prefix, addresses).addressKey as keyof ContractAddresses;
     return {
       address: addressKey ? liveAddress(addresses?.[addressKey]) : undefined,
       symbol: prefix,

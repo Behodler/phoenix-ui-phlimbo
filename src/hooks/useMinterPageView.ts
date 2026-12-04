@@ -3,7 +3,7 @@ import { useAccount } from 'wagmi';
 import { formatUnits, keccak256, toBytes } from 'viem';
 import { mintPageViewAbi, viewRouterAbi } from '@behodler/phase2-wagmi-hooks';
 import { useContractAddresses } from '../contexts/ContractAddressContext';
-import { nftStaticConfig } from '../data/nftMockData';
+import { resolveNftPaymentToken } from '../data/nftMockData';
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
@@ -71,10 +71,13 @@ const TOKEN_OFFSETS = {
   USDC: 30,
 } as const;
 
-/** Decimals per token prefix, derived from static config */
-const TOKEN_DECIMALS: Record<string, number> = Object.fromEntries(
-  nftStaticConfig.map((c) => [c.tokenPrefix, c.decimals]),
-);
+/**
+ * Decimals per row, resolved against the live address book. The WBTC row
+ * (Bitcoin Buildup, offsets 24–29) carries USDC at 6 dp once the
+ * UsdcToWbtcAccumulator is live and WBTC at 8 dp before that.
+ */
+const tokenDecimals = (prefix: keyof typeof TOKEN_OFFSETS, addresses: unknown): number =>
+  resolveNftPaymentToken(prefix, addresses).decimals;
 
 function parseTokenData(data: readonly bigint[], offset: number, decimals: number): TokenMintData {
   const allowanceRaw = data[offset];
@@ -160,12 +163,12 @@ export function useMinterPageView(): UseMinterPageViewReturn {
 
   if (rawData && Array.isArray(rawData) && rawData.length >= 39) {
     parsedData = {
-      EYE: parseTokenData(rawData, TOKEN_OFFSETS.EYE, TOKEN_DECIMALS.EYE),
-      SCX: parseTokenData(rawData, TOKEN_OFFSETS.SCX, TOKEN_DECIMALS.SCX),
-      Flax: parseTokenData(rawData, TOKEN_OFFSETS.Flax, TOKEN_DECIMALS.Flax),
-      USDS: parseTokenData(rawData, TOKEN_OFFSETS.USDS, TOKEN_DECIMALS.USDS),
-      WBTC: parseTokenData(rawData, TOKEN_OFFSETS.WBTC, TOKEN_DECIMALS.WBTC),
-      USDC: parseTokenData(rawData, TOKEN_OFFSETS.USDC, TOKEN_DECIMALS.USDC),
+      EYE: parseTokenData(rawData, TOKEN_OFFSETS.EYE, tokenDecimals('EYE', addresses)),
+      SCX: parseTokenData(rawData, TOKEN_OFFSETS.SCX, tokenDecimals('SCX', addresses)),
+      Flax: parseTokenData(rawData, TOKEN_OFFSETS.Flax, tokenDecimals('Flax', addresses)),
+      USDS: parseTokenData(rawData, TOKEN_OFFSETS.USDS, tokenDecimals('USDS', addresses)),
+      WBTC: parseTokenData(rawData, TOKEN_OFFSETS.WBTC, tokenDecimals('WBTC', addresses)),
+      USDC: parseTokenData(rawData, TOKEN_OFFSETS.USDC, tokenDecimals('USDC', addresses)),
     };
   }
 

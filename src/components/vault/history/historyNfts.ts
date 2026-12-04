@@ -11,7 +11,8 @@ import { nftStaticConfig } from '../../../data/nftMockData';
  * `mainnet-addresses.ts` history comments):
  *
  * 1 EYE ignition, 2 Smouldering Scarcity, 3 Flax Wild Fire (Uniboost),
- * 4 Liquid Sky Phoenix (UniPoolerV2), 5 Bitcoin Buildup (GatherWBTC),
+ * 4 Liquid Sky Phoenix (UniPoolerV2), 5 Bitcoin Buildup (GatherWBTC, then
+ * UsdcToWbtcAccumulator after the step-lock cutover — same index, paid in USDC),
  * 6 retired (bugged pooler, never reclaimable), 7 the ratchet.
  *
  * NOTE the `nftStaticConfig` id is a display id, unrelated to the index
