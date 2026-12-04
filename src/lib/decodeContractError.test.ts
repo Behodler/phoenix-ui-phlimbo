@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { BaseError, ContractFunctionRevertedError, encodeErrorResult, zeroAddress } from 'viem';
-import { batchNftMinterNudgeDiscountAbi } from '@behodler/phase2-wagmi-hooks';
+import { batchNftMinterNudgeDiscountAbi, batchNftMinterNudgeDiscountLockableAbi } from '@behodler/phase2-wagmi-hooks';
 import { decodeContractError } from './decodeContractError';
 import { BOOSTER_WRITE_ABI } from '../hooks/useForgeAnnihilateBoost';
 
@@ -73,4 +73,17 @@ describe('decodeContractError — AntimatterBooster (merged with Antimatter erro
       expect(decoded.message).toMatch(message);
     });
   }
+});
+
+describe('decodeContractError — BatchNFTMinterNudgeDiscountLockable (story 107)', () => {
+  it('maps BatchMint__UnpauseSettleFailed', () => {
+    const data = encodeErrorResult({
+      abi: batchNftMinterNudgeDiscountLockableAbi,
+      errorName: 'BatchMint__UnpauseSettleFailed',
+    } as unknown as Parameters<typeof encodeErrorResult>[0]);
+    const inner = new ContractFunctionRevertedError({ abi: batchNftMinterNudgeDiscountLockableAbi, data, functionName: 'unpause' });
+    const decoded = decodeContractError(new BaseError('Execution reverted', { cause: inner }));
+    expect(decoded.errorName).toBe('BatchMint__UnpauseSettleFailed');
+    expect(decoded.message).toMatch(/could not settle its pending stream/i);
+  });
 });

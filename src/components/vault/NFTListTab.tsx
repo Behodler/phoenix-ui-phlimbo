@@ -9,7 +9,9 @@ import NFTListItem from './NFTListItem';
 import NFTListMintModal from './NFTListMintModal';
 import StakingSurfaceMock from './stakeMock/StakingSurfaceMock';
 import WhaleMockPanel from './whaleMock/WhaleMockPanel';
-import StepLockPanelMock from './stepLock/StepLockPanelMock';
+import StepLockPanel from './stepLock/StepLockPanel';
+import { useContractAddresses } from '../../contexts/ContractAddressContext';
+import { liveAddress } from '../../lib/liveAddress';
 import RecentBatchMints from './history/RecentBatchMints';
 import FeaturedProjectBanner from './featuredProject/FeaturedProjectBanner';
 
@@ -18,16 +20,18 @@ export type NFTSubTab = 'mint' | 'stake' | 'whale-discount';
 interface NFTListTabProps {
   subTab: NFTSubTab;
   onSubTabChange: (subTab: NFTSubTab) => void;
-  /** Admin-only: show the mocked Step Lock panel under the whale mint panel. */
-  canSeeStepLockMock?: boolean;
 }
 
 export default function NFTListTab({
   subTab,
   onSubTabChange,
-  canSeeStepLockMock = false,
 }: NFTListTabProps) {
   const { addToast } = useToast();
+  // The Step Lock panel shows for every user wherever StepLockGate is deployed.
+  // Mainnet and Sepolia carry the zero address until the human's manual address
+  // swap after the step-lock cutover, so that swap is what turns it on.
+  const { addresses } = useContractAddresses();
+  const stepLockLive = !!liveAddress(addresses?.StepLockGate);
   const [selectedNft, setSelectedNft] = useState<NFTData | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { prices } = useNFTPrices();
@@ -201,9 +205,9 @@ export default function NFTListTab({
         // desktop column instead of being re-capped at 4xl.
         <div className="max-w-4xl lg:max-w-none mx-auto">
           <WhaleMockPanel />
-          {/* MOCK (admin-only): Step Lock preview. A sibling of the whale panel, not
-              inside it, so it renders even while that panel shows its loading card. */}
-          {canSeeStepLockMock && <StepLockPanelMock />}
+          {/* Step Lock (story 107). A sibling of the whale panel, not inside it, so it
+              renders even while that panel shows its loading card. */}
+          {stepLockLive && <StepLockPanel />}
           {/* Mainnet batch-mint history. Mounted beside the panel, not inside it, so it
               renders even while the panel shows its loading card. */}
           <div className="mt-3 rounded-lg border border-pxusd-teal-600 bg-pxusd-teal-800 px-4 pb-4 sm:px-5">
