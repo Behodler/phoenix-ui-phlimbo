@@ -16,7 +16,8 @@ export default function NFTCard({ nft, price, onMintClick, showMintButton = true
 
   const growthPercent = (nft.growthBasisPoints / 100).toFixed(2);
 
-  // Format balance for display — use full precision for low-decimal tokens like WBTC (8)
+  // Format balance for display — full precision for low-decimal payment tokens
+  // (USDC 6, or WBTC 8 for Bitcoin Buildup before the index-5 USDC cutover)
   const maxFractionDigits = nft.decimals <= 8 ? nft.decimals : 4;
   const balanceDisplay = parseFloat(nft.balance).toLocaleString(undefined, { maximumFractionDigits: maxFractionDigits });
   const priceDisplay = parseFloat(nft.price).toLocaleString(undefined, { maximumFractionDigits: maxFractionDigits });

@@ -1,4 +1,4 @@
-// Copied from phStaging2 server/deployments/mainnet-addresses.ts @ 9b9c337aa8d59e2f66f10f761b25e326559d8192 + story-139 AntimatterBooster broadcast patch (2026-11-23). Do not edit locally; re-sync by re-copying.
+// Copied from phStaging2 server/deployments/mainnet-addresses.ts @ ad873c9 + the step-lock cutover patch (story 142 run 1, 2026-12-04, not yet committed in phStaging2). Do not edit locally; re-sync by re-copying.
 // Generated from mainnet.json on 2026-01-29
 // Updated 2026-03-20 for NFT infrastructure redeployment (WBTC address fix)
 // Chain ID: 1 (mainnet)
@@ -61,6 +61,10 @@
 // Updated 2026-11-21: AntimatterBooster added as a ZERO placeholder (story 138) so the key-set matches
 // ContractAddresses; fill it by hand after the human's mainnet AntimatterBooster broadcast.
 // Updated 2026-11-23: AntimatterBooster deployed (story 139) — AntimatterBooster FILLED from progress.antimatter-booster.1.json; OWNER phUSD mint revoked.
+// Updated 2026-11-28: NudgeStreamerV2, NudgeDiscountLockableBatchMinter, StepLockGate and UsdcToWbtcAccumulator added
+// as ZERO placeholders (story 141, step-lock) so the key-set matches ContractAddresses; the phStaging2:142 cutover
+// deploys them and its patcher fills them. NudgeDiscountBatchMinter keeps the old (frozen) minter; GatherWBTC kept.
+// Updated 2026-12-04: step-lock cutover (story 142) — NudgeStreamerV2 (minRestart(USDC)=1000000), NudgeDiscountLockableBatchMinter, StepLockGate, UsdcToWbtcAccumulator FILLED from progress.step-lock.1.json; NudgeDiscountBatchMinter (old, frozen + retired) and GatherWBTC (retired) kept.
 import type { ContractAddresses } from './addresses';
 
 
@@ -230,6 +234,13 @@ export const mainnetAddresses: ContractAddresses = {
   // under-represented stables. Deployed + wired by DeployAntimatterBoosterMainnet (story 139),
   // registered with PauserV2, and patched from progress.antimatter-booster.1.json.
   AntimatterBooster: "0xbb8bF9C05160bB45A2ef920AfD09Bc4ab0258a2C",
+  // Story 141 (step-lock): zero placeholders until the phStaging2:142 mainnet cutover. The lockable
+  // successor minter, its StepLockGate, the metered NudgeStreamerV2 it streams from, and the USDC
+  // index-5 dispatcher. NudgeDiscountBatchMinter above stays the OLD minter (drained by buy-and-burn).
+  NudgeStreamerV2: "0xF54fD70F4767d675FB7dBb932132465db23213bc",
+  NudgeDiscountLockableBatchMinter: "0x67Ea62610B035EdfA767a7d55a99432A48D6E50f",
+  StepLockGate: "0x469D20a316bE3Ff01EE01b590211392B07fd98fB",
+  UsdcToWbtcAccumulator: "0xFD40Bf58C125078062d8C16dbe078cddBcDE8cf6",
   // NudgeRatchet dispatcher + its mint-debt hook — not yet deployed on mainnet (story 068).
   // Zero placeholders so this file still satisfies the ContractAddresses interface once the
   // local deploy added these fields. Patch by hand when they ship to mainnet.

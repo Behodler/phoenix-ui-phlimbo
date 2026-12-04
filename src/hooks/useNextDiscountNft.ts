@@ -26,9 +26,28 @@ export interface NextDiscountNftView {
   /** `null` while paused. */
   secondsLeft: number | null;
   paused: boolean;
+  /**
+   * Seconds one more discount NFT takes at the current stream rate
+   * (P0 converted to USDC / `rewardPerSecond`), for step ETAs beyond the next
+   * one. `null` while paused or with no stream. An estimate: it ignores the
+   * PSM `tin` and the price ramp.
+   */
+  stepIntervalSecs: number | null;
 }
 
-const HIDDEN: NextDiscountNftView = { visible: false, fillPct: 0, secondsLeft: null, paused: false };
+const HIDDEN: NextDiscountNftView = {
+  visible: false,
+  fillPct: 0,
+  secondsLeft: null,
+  paused: false,
+  stepIntervalSecs: null,
+};
+
+/** P0 (18 dp USD) in USDC raw (6 dp) per second of a stream paying `rate` (USDC 6 dp × 1e18 per second). */
+export function stepIntervalSecsFor(p0Raw: bigint, rewardPerSecondRaw: bigint | undefined): number | null {
+  if (!rewardPerSecondRaw || rewardPerSecondRaw <= 0n || p0Raw <= 0n) return null;
+  return Number((p0Raw * 10n ** 6n) / rewardPerSecondRaw);
+}
 
 /**
  * Live "next discount NFT" progress for the Whale Discount panel.
@@ -81,6 +100,10 @@ export function useNextDiscountNft({
     return () => clearInterval(id);
   }, [ticking, fundReadAtMs]);
 
-  if (!result) return HIDDEN;
-  return { visible: true, ...result };
+  if (!result || p0Raw === undefined) return HIDDEN;
+  return {
+    visible: true,
+    ...result,
+    stepIntervalSecs: result.paused ? null : stepIntervalSecsFor(p0Raw, leg?.rewardPerSecondRaw),
+  };
 }

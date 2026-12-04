@@ -4,6 +4,7 @@ import scxImg from '../assets/SCX.webp';
 import bitcoinImg from '../assets/Bitcoin.webp';
 import flaxImg from '../assets/Flax.webp';
 import ratchetImg from '../assets/Ratchet.webp';
+import { liveAddress } from '../lib/liveAddress';
 
 /**
  * Static configuration for each NFT (non-contract fields).
@@ -163,6 +164,9 @@ export const nftStaticConfig: NFTStaticConfig[] = [
     image: bitcoinImg,
     action: "BTC is stockpiled in case of emergency",
     reason: "Antifragility reserve in case an external protocol fails.",
+    // Legacy WBTC payment (GatherWBTC). Where the UsdcToWbtcAccumulator is
+    // live, dispatcher index 5 is paid in USDC (6 dp) like EYE/SCX/FLX —
+    // `resolveNftPaymentToken` overrides these two fields there.
     tokenPrefix: "WBTC",
     tokenDisplayName: "WBTC",
     decimals: 8,
@@ -249,7 +253,8 @@ export const STAKEABLE_NFTS: StakeableNft[] = [
 
 /**
  * Mapping from tokenPrefix to the ContractAddresses key for the ERC20 token.
- * Used for approve() calls.
+ * Used for approve() calls. Read it through `resolveNftPaymentToken` so the
+ * Bitcoin Buildup (`WBTC`) row follows the index-5 USDC cutover.
  */
 export const tokenPrefixToAddressKey: Record<string, string> = {
   EYE: 'USDC',
@@ -263,6 +268,9 @@ export const tokenPrefixToAddressKey: Record<string, string> = {
 /**
  * Mapping from tokenPrefix to the useNFTPrices key for USD conversion.
  * The prices hook uses slightly different keys (e.g., FLAX vs Flax, BTC vs WBTC).
+ * `WBTC` → `BTC` is the legacy Bitcoin Buildup entry; read it through
+ * `resolveNftPaymentToken`, which switches that row to USDC once the
+ * UsdcToWbtcAccumulator is live.
  */
 export const tokenPrefixToPriceKey: Record<string, string> = {
   EYE: 'USDC',
@@ -272,3 +280,65 @@ export const tokenPrefixToPriceKey: Record<string, string> = {
   WBTC: 'BTC',
   USDC: 'USDC',
 };
+
+/**
+ * The payment token an NFT's MinterPageView row is denominated in, as the UI
+ * must treat it: the symbol shown, the ERC20 decimals the row is parsed at,
+ * the ContractAddresses key that is approved, and the useNFTPrices key.
+ */
+export interface NftPaymentToken {
+  tokenDisplayName: string;
+  decimals: number;
+  addressKey: string;
+  priceKey: string;
+}
+
+/** The Bitcoin Buildup payment token once dispatcher index 5 is the UsdcToWbtcAccumulator. */
+const BITCOIN_BUILDUP_USDC: NftPaymentToken = {
+  tokenDisplayName: 'USDC',
+  decimals: 6,
+  addressKey: 'USDC',
+  priceKey: 'USDC',
+};
+
+/**
+ * True when NFTMinterV2 dispatcher index 5 (Bitcoin Buildup, tokenPrefix
+ * `WBTC`) is the UsdcToWbtcAccumulator, i.e. paid in USDC.
+ *
+ * Gated on the address book: the key is live on Anvil (DeployMocks) and stays
+ * the zero address on mainnet/Sepolia until the human broadcasts the
+ * step-lock cutover (`replaceDispatcher(5)`) and swaps the UI addresses. Until
+ * then index 5 is still GatherWBTC and must keep its WBTC behaviour.
+ */
+export function isBitcoinBuildupUsdc(addresses: unknown): boolean {
+  const book = addresses as Record<string, unknown> | null | undefined;
+  return !!liveAddress(book?.UsdcToWbtcAccumulator);
+}
+
+/**
+ * Single source of truth for an NFT row's payment token. Every consumer —
+ * MinterPageView parsing, the mint-list merge and sort, and the mint modal's
+ * approve/allowance/balance path — reads through this, so decimals, approval
+ * token and USD price can never disagree.
+ *
+ * Only the Bitcoin Buildup (`WBTC`) row depends on `addresses`; its
+ * `tokenPrefix` stays `WBTC` because that is the MinterPageView row key.
+ */
+export function resolveNftPaymentToken(tokenPrefix: string, addresses: unknown): NftPaymentToken {
+  if (tokenPrefix === 'WBTC' && isBitcoinBuildupUsdc(addresses)) {
+    return BITCOIN_BUILDUP_USDC;
+  }
+  const config = nftStaticConfig.find((c) => c.tokenPrefix === tokenPrefix);
+  return {
+    tokenDisplayName: config?.tokenDisplayName ?? tokenPrefix,
+    decimals: config?.decimals ?? 18,
+    addressKey: tokenPrefixToAddressKey[tokenPrefix] ?? tokenPrefix,
+    priceKey: tokenPrefixToPriceKey[tokenPrefix] ?? tokenPrefix,
+  };
+}
+
+/** `config` with its payment-token display name and decimals resolved for `addresses`. */
+export function resolveNftStaticConfig(config: NFTStaticConfig, addresses: unknown): NFTStaticConfig {
+  const { tokenDisplayName, decimals } = resolveNftPaymentToken(config.tokenPrefix, addresses);
+  return { ...config, tokenDisplayName, decimals };
+}

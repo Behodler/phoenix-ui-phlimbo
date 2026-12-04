@@ -17,10 +17,7 @@ import {
   nudgeTokenMeta,
   type NudgeTokenMeta,
 } from '../data/nudgeTokenMeta';
-import {
-  tokenPrefixToAddressKey,
-  tokenPrefixToPriceKey,
-} from '../data/nftMockData';
+import { resolveNftPaymentToken } from '../data/nftMockData';
 import type { ContractAddresses } from '../types/contracts';
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
@@ -239,7 +236,7 @@ export function useNudgePot(): UseNudgePotResult {
   // `configs(dispatcherIndex).dispatcher.primeToken()` — and charges
   // `configs(dispatcherIndex).price`, re-read before every mint. Assuming USDS
   // here would approve the wrong ERC20 the moment the owner repoints the
-  // dispatcher (and `tokenPrefixToAddressKey` already maps EYE/SCX/Flax to
+  // dispatcher (and `resolveNftPaymentToken` already maps EYE/SCX/Flax to
   // USDC, so "the payment token is USDS" was never a safe general assumption).
   const { data: dispatcherIndexRaw, isLoading: isLoadingDispatcherIndex } =
     useReadContract({
@@ -436,9 +433,8 @@ export function useNudgePot(): UseNudgePotResult {
   const payment = useMemo<NudgePayment | undefined>(() => {
     if (!paymentRow) return undefined;
     const [prefix, row] = paymentRow;
-    const addressKey = tokenPrefixToAddressKey[prefix];
+    const { addressKey, priceKey } = resolveNftPaymentToken(prefix, addresses);
     const meta = nudgeTokenMeta(prefix);
-    const priceKey = tokenPrefixToPriceKey[prefix] ?? prefix;
     return {
       address: addressKey
         ? ((addresses?.[addressKey as keyof ContractAddresses] ?? undefined) as

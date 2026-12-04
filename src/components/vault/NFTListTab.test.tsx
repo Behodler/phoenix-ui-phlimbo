@@ -35,6 +35,17 @@ vi.mock('./whaleMock/WhaleMockPanel', () => ({
   default: () => <div data-testid="whale-mock-panel" />,
 }));
 
+vi.mock('./stepLock/StepLockPanel', () => ({
+  default: () => <div data-testid="step-lock-panel" />,
+}));
+
+const addressState = vi.hoisted(() => ({ gate: undefined as string | undefined }));
+vi.mock('../../contexts/ContractAddressContext', () => ({
+  useContractAddresses: () => ({ addresses: { StepLockGate: addressState.gate } }),
+}));
+
+const GATE = '0xA4aE77554847958aC0854f06601267c9F9C75dfD';
+
 vi.mock('./history/RecentBatchMints', () => ({
   default: () => <div data-testid="recent-batch-mints" />,
 }));
@@ -45,6 +56,7 @@ vi.mock('./featuredProject/FeaturedProjectBanner', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  addressState.gate = GATE;
 });
 
 describe('NFTListTab — sub-tabs', () => {
@@ -97,5 +109,35 @@ describe('NFTListTab — sub-tabs', () => {
   it('does not mount Recent batch mints on the mint or stake sub-tabs', () => {
     render(<NFTListTab subTab="mint" onSubTabChange={vi.fn()} />);
     expect(screen.queryByTestId('recent-batch-mints')).toBeNull();
+  });
+
+  it('mounts the Step Lock panel between the whale panel and Recent batch mints for every user', () => {
+    render(<NFTListTab subTab="whale-discount" onSubTabChange={vi.fn()} />);
+    const panel = screen.getByTestId('whale-mock-panel');
+    const stepLock = screen.getByTestId('step-lock-panel');
+    const history = screen.getByTestId('recent-batch-mints');
+    // DOCUMENT_POSITION_FOLLOWING is 4.
+    expect(panel.compareDocumentPosition(stepLock) & 4).toBeTruthy();
+    expect(stepLock.compareDocumentPosition(history) & 4).toBeTruthy();
+    // A sibling of the whale panel, not nested inside it.
+    expect(stepLock.parentElement).toBe(panel.parentElement);
+  });
+
+  it('hides the Step Lock panel while StepLockGate is the zero address or missing', () => {
+    addressState.gate = '0x0000000000000000000000000000000000000000';
+    const { unmount } = render(<NFTListTab subTab="whale-discount" onSubTabChange={vi.fn()} />);
+    expect(screen.queryByTestId('step-lock-panel')).toBeNull();
+    unmount();
+    addressState.gate = undefined;
+    render(<NFTListTab subTab="whale-discount" onSubTabChange={vi.fn()} />);
+    expect(screen.queryByTestId('step-lock-panel')).toBeNull();
+  });
+
+  it('does not mount the Step Lock panel on the mint or stake sub-tabs', () => {
+    const { unmount } = render(<NFTListTab subTab="mint" onSubTabChange={vi.fn()} />);
+    expect(screen.queryByTestId('step-lock-panel')).toBeNull();
+    unmount();
+    render(<NFTListTab subTab="stake" onSubTabChange={vi.fn()} />);
+    expect(screen.queryByTestId('step-lock-panel')).toBeNull();
   });
 });

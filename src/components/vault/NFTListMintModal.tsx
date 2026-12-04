@@ -7,7 +7,7 @@ import {
   batchNftMinterMultiTokenAbi,
 } from '@behodler/phase2-wagmi-hooks';
 import type { NFTData } from '../../data/nftMockData';
-import { tokenPrefixToAddressKey } from '../../data/nftMockData';
+import { resolveNftPaymentToken } from '../../data/nftMockData';
 import { LoadingSpinner } from '../ui/ActionButton';
 import { useContractAddresses } from '../../contexts/ContractAddressContext';
 import { useTokenAllowance, useTokenApproval } from '../../hooks/useContractInteractions';
@@ -65,9 +65,10 @@ export default function NFTListMintModal({ isOpen, onClose, nft, price, onMintSu
 
   // Payment token for the batch flow is the NFT's own input token (USDS for
   // Liquid Sky, USDC for Reservoir Ratchet), resolved from its tokenPrefix.
-  const batchPaymentTokenKey = nft ? tokenPrefixToAddressKey[nft.tokenPrefix] : undefined;
-  const batchPaymentToken = batchPaymentTokenKey
-    ? (addresses?.[batchPaymentTokenKey as keyof typeof addresses] as Address | undefined)
+  // The same resolver drives the single-mint approve below.
+  const paymentTokenKey = nft ? resolveNftPaymentToken(nft.tokenPrefix, addresses).addressKey : undefined;
+  const batchPaymentToken = paymentTokenKey
+    ? (addresses?.[paymentTokenKey as keyof typeof addresses] as Address | undefined)
     : undefined;
 
   // Allowance read against the batch helper. Always wired (hook order must be
@@ -149,10 +150,11 @@ export default function NFTListMintModal({ isOpen, onClose, nft, price, onMintSu
   const isLoading = isApproving || isMinting;
   const isMintDisabled = isLoading;
 
-  // Get the ERC20 token address for approve
+  // Get the ERC20 token address for approve. Bitcoin Buildup resolves to USDC
+  // once the UsdcToWbtcAccumulator is live (index 5 paid in USDC), WBTC before.
   const getTokenAddress = (): `0x${string}` | null => {
     if (!addresses) return null;
-    const addressKey = tokenPrefixToAddressKey[nft.tokenPrefix];
+    const addressKey = paymentTokenKey;
     if (addressKey && addresses[addressKey as keyof typeof addresses]) {
       return addresses[addressKey as keyof typeof addresses] as `0x${string}`;
     }

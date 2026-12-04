@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
 import type { Address, Hash } from 'viem';
-import { parseEventLogs } from 'viem';
-import { useAccount, usePublicClient, useReadContracts, useWriteContract } from 'wagmi';
-import { batchNftMinterNudgeDiscountAbi } from '@behodler/phase2-wagmi-hooks';
+import { parseEventLogs, zeroAddress } from 'viem';
+import { useAccount, usePublicClient, useReadContract, useReadContracts, useWriteContract } from 'wagmi';
+import {
+  batchNftMinterNudgeDiscountAbi,
+  batchNftMinterNudgeDiscountLockableAbi,
+  stepLockGateAbi,
+} from '@behodler/phase2-wagmi-hooks';
 import { useContractAddresses } from '../contexts/ContractAddressContext';
 import { usePolling } from '../contexts/PollingContext';
 import { useToast } from '../components/ui/ToastProvider';
@@ -13,9 +17,10 @@ import {
   useDiscountBonusTokens,
   type DiscountBonusTokensResult,
 } from './useDiscountBonusTokens';
-import { tokenPrefixToAddressKey } from '../data/nftMockData';
+import { resolveNftPaymentToken } from '../data/nftMockData';
 import { decodeContractError } from '../lib/decodeContractError';
 import { liveAddress } from '../lib/liveAddress';
+import { activeDiscountMinter } from '../lib/discountMinter';
 import type { ContractAddresses } from '../types/contracts';
 import { log } from '../utils/logger';
 
@@ -36,21 +41,48 @@ export function maxPaymentFor(paidCostRaw: bigint): bigint {
 
 /** What the panel should render. */
 export type DiscountBatchStatus =
-  /** `NudgeDiscountBatchMinter` is the zero address on this network. */
+  /** Neither discount minter is deployed on this network (both keys are the zero address). */
   | 'unavailable'
   | 'loading'
-  /** `previewBatch()` returned `free == 0` (or the minter is misconfigured). */
+  /**
+   * Someone else holds a live step lock while free NFTs are available
+   * (`previewBatchFor(wallet).lockedOut`): the batch is theirs alone.
+   */
+  | 'locked-out'
+  /** The preview returned `free == 0` (or the minter is misconfigured). */
   | 'no-discount'
   | 'ready';
 
 /** Why the CTA cannot send right now. `null` when it can. */
 export type DiscountBatchBlocker =
   | 'paused'
+  /** Another wallet's live step lock holds the free NFTs. */
+  | 'locked-out'
   | 'no-discount'
   | 'disconnected'
   | 'insufficient-balance'
   | 'busy'
   | null;
+
+/**
+ * How the single mint button behaves (story 107).
+ *
+ * - `public`: the ordinary whale batch (no lock, a lapsed lock, or no free NFT).
+ * - `claim`: the connected wallet holds the live step lock and free NFTs have
+ *   arrived; the button mints the batch as the lock holder's claim.
+ * - `locked-out`: another wallet holds the live lock; the button is disabled.
+ */
+export type DiscountBatchMode = 'public' | 'claim' | 'locked-out';
+
+/** `StepLockGate.lockInfo()`, as numbers. */
+export interface StepLockInfo {
+  /** `zeroAddress` when no lock is recorded. */
+  holder: Address;
+  /** Reserved steps, the compulsory burned NFT included. */
+  reserved: number;
+  /** `potSteps() <= reserved`: the lock still holds. */
+  live: boolean;
+}
 
 /** Mint progress, for the CTA label. */
 export type DiscountBatchPhase = 'idle' | 'checking' | 'approving' | 'minting';
@@ -108,6 +140,11 @@ export interface DiscountBatchPayment {
 export interface DiscountBatchMinterState {
   status: DiscountBatchStatus;
   minter: Address | undefined;
+  /** True when `minter` is `BatchNFTMinterNudgeDiscountLockable` (read via `previewBatchFor`). */
+  lockable: boolean;
+  /** The step lock, read only when the minter is lockable and `StepLockGate` is live. */
+  lock: StepLockInfo | undefined;
+  mode: DiscountBatchMode;
   quote: DiscountBatchQuote | undefined;
   config: DiscountBatchConfig | undefined;
   fund: DiscountFund | undefined;
@@ -129,7 +166,8 @@ export interface DiscountBatchMinterState {
 }
 
 type ReadTuple = readonly [
-  readonly [bigint, bigint, bigint, bigint, bigint, bigint, bigint],
+  /** `previewBatch()` (7 fields) or `previewBatchFor(caller)` (the same 7 + `lockedOut`). */
+  readonly [bigint, bigint, bigint, bigint, bigint, bigint, bigint, boolean?],
   readonly [bigint, number, number, bigint],
   number,
   bigint,
@@ -156,9 +194,23 @@ function toQuote(reads: ReadTuple): DiscountBatchQuote {
   };
 }
 
+/** `previewBatchFor(caller).lockedOut`; always false for the original minter's `previewBatch()`. */
+function isLockedOut(reads: ReadTuple): boolean {
+  return reads[0][7] === true;
+}
+
 /**
- * Live wiring for nft-staking `BatchNFTMinterNudgeDiscount` (the Whale-mock
- * sub-tab).
+ * Live wiring for the whale-discount batch minter (the Whale-mock sub-tab).
+ *
+ * Story 107: the minter is `NudgeDiscountLockableBatchMinter`
+ * (`BatchNFTMinterNudgeDiscountLockable`) wherever it is deployed, quoted with
+ * `previewBatchFor(wallet)` so the figures respect the step lock (plain
+ * `previewBatch()` ignores the lock and would `TotalMismatch`). Where that key
+ * is still the zero address, it falls back to the original
+ * `NudgeDiscountBatchMinter` and `previewBatch()`. With a lockable minter and a
+ * live `StepLockGate`, `lockInfo()` is read too and drives `mode`: the lock
+ * holder's mint is the claim, and everyone else is locked out while the lock
+ * holds free NFTs.
  *
  * Reads the batch (`previewBatch`), its cap/boost terms (`previewBoost`) and
  * the config getters in one multicall, polled on the 12 s heartbeat and gated
@@ -189,14 +241,24 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
   const { approve } = useTokenApproval();
   const { data: minterData, refetch: refetchMinterView } = useMinterPageView();
 
-  const minter = liveAddress(addresses?.NudgeDiscountBatchMinter);
+  const { address: minter, lockable } = activeDiscountMinter(addresses);
   const active = !!minter;
   const refetchInterval = isPollingEnabled ? DISCOUNT_BATCH_REFRESH_INTERVAL_MS : false;
 
+  // The config getters share signatures across both minters, so the original
+  // ABI reads either; only the batch preview differs.
   const contract = { address: minter, abi: batchNftMinterNudgeDiscountAbi } as const;
+  const previewRead = lockable
+    ? ({
+      address: minter,
+      abi: batchNftMinterNudgeDiscountLockableAbi,
+      functionName: 'previewBatchFor',
+      args: [wallet ?? zeroAddress],
+    } as const)
+    : ({ ...contract, functionName: 'previewBatch' } as const);
   const { data: readsRaw, dataUpdatedAt: fundReadAtMs = 0, refetch: refetchReads } = useReadContracts({
     contracts: [
-      { ...contract, functionName: 'previewBatch' },
+      previewRead,
       { ...contract, functionName: 'previewBoost' },
       { ...contract, functionName: 'discountPercent' },
       { ...contract, functionName: 'maxFreePerBatch' },
@@ -211,6 +273,20 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
     query: { enabled: active, refetchInterval },
   });
   const reads = readsRaw as ReadTuple | undefined;
+
+  // Step lock state. `lockInfo()` reverts when the minter's `potSteps()` does,
+  // so a failed read simply leaves `lock` undefined (treated as no lock).
+  const gate = lockable ? liveAddress(addresses?.StepLockGate) : undefined;
+  const { data: lockRaw, refetch: refetchLock } = useReadContract({
+    address: gate,
+    abi: stepLockGateAbi,
+    functionName: 'lockInfo',
+    query: { enabled: !!gate, refetchInterval },
+  });
+  const lock = useMemo<StepLockInfo | undefined>(() => {
+    const raw = lockRaw as readonly [Address, bigint, boolean] | undefined;
+    return raw ? { holder: raw[0], reserved: Number(raw[1]), live: raw[2] } : undefined;
+  }, [lockRaw]);
 
   const config = useMemo<DiscountBatchConfig | undefined>(() => {
     if (!reads) return undefined;
@@ -245,7 +321,7 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
     const match = rows.find(([, row]) => row?.dispatcherIndex === config.dispatcherIndex);
     if (!match) return undefined;
     const [prefix, row] = match;
-    const addressKey = tokenPrefixToAddressKey[prefix] as keyof ContractAddresses | undefined;
+    const addressKey = resolveNftPaymentToken(prefix, addresses).addressKey as keyof ContractAddresses;
     return {
       address: addressKey ? liveAddress(addresses?.[addressKey]) : undefined,
       symbol: prefix,
@@ -262,16 +338,26 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
   const { balance: balanceRaw, refetch: refetchBalance } = useTokenBalance(wallet, payment?.address);
   const { refetch: refetchAllowance } = useTokenAllowance(wallet, minter, payment?.address);
 
+  const lockedOut = !!reads && isLockedOut(reads);
+
   let status: DiscountBatchStatus;
   if (!active) status = 'unavailable';
   else if (!reads || !quote || !payment || payment.priceRaw <= 0n) status = 'loading';
+  else if (lockedOut) status = 'locked-out';
   else if (quote.total === 0) status = 'no-discount';
   else status = 'ready';
+
+  const isHolder =
+    !!wallet && !!lock && lock.live && lock.holder.toLowerCase() === wallet.toLowerCase();
+  let mode: DiscountBatchMode = 'public';
+  if (lockedOut) mode = 'locked-out';
+  else if (isHolder && !!quote && quote.free > 0) mode = 'claim';
 
   const [phase, setPhase] = useState<DiscountBatchPhase>('idle');
 
   let blocker: DiscountBatchBlocker = null;
   if (config?.paused) blocker = 'paused';
+  else if (status === 'locked-out') blocker = 'locked-out';
   else if (status !== 'ready') blocker = 'no-discount';
   else if (!wallet) blocker = 'disconnected';
   else if (phase !== 'idle') blocker = 'busy';
@@ -282,6 +368,7 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
 
   const refreshAll = () => {
     refetchReads();
+    if (gate) void refetchLock();
     refetchAllowance();
     refetchBalance();
     refetchMinterView();
@@ -316,6 +403,15 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
       const now = toQuote(fresh);
       if (fresh[7]) {
         addToast({ type: 'warning', title: 'Minting Paused', description: 'Discount batch minting is paused right now.' });
+        return;
+      }
+      if (isLockedOut(fresh)) {
+        addToast({
+          type: 'warning',
+          title: 'Batch Locked',
+          description: 'Another wallet has locked the free NFTs. The batch opens again when their lock ends.',
+          duration: 12000,
+        });
         return;
       }
       if (now.totalRaw === 0n) {
@@ -381,12 +477,21 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
         description: 'Please confirm the mint transaction in your wallet.',
         duration: 30000,
       });
-      const hash = await writeContractAsync({
-        address: minter,
-        abi: batchNftMinterNudgeDiscountAbi,
-        functionName: 'batchMint',
-        args: [now.totalRaw, now.boost, wallet, maxPayment, bonusTokens, bonusMinRewards],
-      });
+      const claiming = mode === 'claim';
+      const batchArgs = [now.totalRaw, now.boost, wallet, maxPayment, bonusTokens, bonusMinRewards] as const;
+      const hash = lockable
+        ? await writeContractAsync({
+          address: minter,
+          abi: batchNftMinterNudgeDiscountLockableAbi,
+          functionName: 'batchMint',
+          args: batchArgs,
+        })
+        : await writeContractAsync({
+          address: minter,
+          abi: batchNftMinterNudgeDiscountAbi,
+          functionName: 'batchMint',
+          args: batchArgs,
+        });
       addToast({
         type: 'info',
         title: 'Transaction Submitted',
@@ -397,16 +502,19 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
       const receipt = await waitFor(hash);
       if (receipt.status !== 'success') throw new Error('The mint transaction reverted. Nothing was minted.');
       const [event] = parseEventLogs({
-        abi: batchNftMinterNudgeDiscountAbi,
+        abi: lockable ? batchNftMinterNudgeDiscountLockableAbi : batchNftMinterNudgeDiscountAbi,
         logs: receipt.logs,
         eventName: 'BatchMinted',
       });
-      const free = event ? Number(event.args.free) : now.free;
-      const paid = event ? Number(event.args.paid) : now.paid;
+      const args = event?.args as { free?: bigint; paid?: bigint } | undefined;
+      const free = args?.free !== undefined ? Number(args.free) : now.free;
+      const paid = args?.paid !== undefined ? Number(args.paid) : now.paid;
       addToast({
         type: 'success',
-        title: 'Discount Batch Minted',
-        description: `${free + paid} NFTs minted: ${free} covered by the discount fund, ${paid} paid.`,
+        title: claiming ? 'Lock Claimed' : 'Discount Batch Minted',
+        description: claiming
+          ? `${free + paid} NFTs minted: ${free} free from your lock, ${paid} paid. Your lock has ended; any protocol NFTs owed back can be withdrawn in the Step Lock panel.`
+          : `${free + paid} NFTs minted: ${free} covered by the discount fund, ${paid} paid.`,
         duration: 30000,
         action: { label: 'View Transaction', onClick: () => window.open(explorerUrl(hash), '_blank') },
       });
@@ -422,6 +530,9 @@ export function useDiscountBatchMinter(): DiscountBatchMinterState {
   return {
     status,
     minter,
+    lockable,
+    lock,
+    mode,
     quote,
     config,
     fund,
