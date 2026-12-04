@@ -227,10 +227,10 @@
     viem "^2.31.7"
     zustand "5.0.3"
 
-"@behodler/phase2-wagmi-hooks@0.26.0":
-  version "0.26.0"
-  resolved "https://npm.pkg.github.com/download/@behodler/phase2-wagmi-hooks/0.26.0/044761979222be5d28b078066ab5a464e4c18428#044761979222be5d28b078066ab5a464e4c18428"
-  integrity sha512-vZz7FJbkJ0E8LACEETWwjMMhR64g/Z3kajyRfE9WiVozmYKhYXEO5Wf2OBWhmRyMAClydgRwpt4O2ZsihdgehQ==
+"@behodler/phase2-wagmi-hooks@0.29.0":
+  version "0.29.0"
+  resolved "https://npm.pkg.github.com/download/@behodler/phase2-wagmi-hooks/0.29.0/a7645986f115ae74bd3beb81befd155fece4787d#a7645986f115ae74bd3beb81befd155fece4787d"
+  integrity sha512-yJRjWa4qommmwxnxpa4G6gMqQ4aNufVrrfqA+k5BFoLlQd0hyY6gxYwrh5QopwZHPMVVzDsazl+WYU35sIFNlw==
 
 "@coinbase/cdp-sdk@^1.0.0":
   version "1.48.2"
