@@ -23,6 +23,12 @@ type AddToast = (toast: Omit<Toast, 'id'>) => string;
 export interface StakingSurfaceMockProps {
   /** Toast dispatcher, threaded into each per-staker hook's tx lifecycle. */
   addToast: AddToast;
+  /**
+   * Owner of PhlimboV3 or an allowlisted admin (`VaultPage.hasAdminAccess`).
+   * Together with holding a Reservoir Ratchet, this is what reveals the
+   * Ratchet staking row.
+   */
+  hasAdminAccess?: boolean;
 }
 
 /** A wiring descriptor bound to its live per-staker hook state + the user's APY. */
@@ -53,7 +59,10 @@ interface StakerRow {
  * `ClaimMinted` history from `useUserMintPrices`). That hook runs once for the
  * whole surface, on mount / wallet change only — never on the 12 s poll.
  */
-export default function StakingSurfaceMock({ addToast }: StakingSurfaceMockProps) {
+export default function StakingSurfaceMock({
+  addToast,
+  hasAdminAccess = false,
+}: StakingSurfaceMockProps) {
   const { addresses } = useContractAddresses();
 
   // Default the SCX row open (matches the redesign HTML `expanded: 'scx'`).
@@ -117,8 +126,16 @@ export default function StakingSurfaceMock({ addToast }: StakingSurfaceMockProps
     return { wiring, state, apy, basisPriceUsd, holdsUnits: heldUnits > 0 };
   });
 
-  const fixedRows = rows.filter((r) => r.wiring.kind === 'fixed');
-  const mcRows = rows.filter((r) => r.wiring.kind === 'mc');
+  // Reservoir Ratchet staking is restricted: the row shows only to wallets
+  // holding a Ratchet (in the wallet or already staked) and to the owner /
+  // allowlisted admins. Its hook above still runs unconditionally (Rules of
+  // Hooks), so the holdings check itself comes from that live read.
+  const visibleRows = rows.filter(
+    (r) => r.wiring.id !== 'ratchet' || r.holdsUnits || hasAdminAccess,
+  );
+
+  const fixedRows = visibleRows.filter((r) => r.wiring.kind === 'fixed');
+  const mcRows = visibleRows.filter((r) => r.wiring.kind === 'mc');
 
   // ── Real hero aggregation over the live results ─────────────────────────
   const totalUnits = rows.reduce((s, r) => s + r.state.stakedUnits, 0);

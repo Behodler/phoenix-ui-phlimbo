@@ -793,6 +793,7 @@ export default function VaultPage() {
                 <NFTListTab
                   subTab={nftSubTab}
                   onSubTabChange={setNftSubTab}
+                  hasAdminAccess={hasAdminAccess}
                 />
               </ErrorBoundary>
             ) : activeTab === "Forge" ? (

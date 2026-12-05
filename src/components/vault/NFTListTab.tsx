@@ -20,11 +20,14 @@ export type NFTSubTab = 'mint' | 'stake' | 'whale-discount';
 interface NFTListTabProps {
   subTab: NFTSubTab;
   onSubTabChange: (subTab: NFTSubTab) => void;
+  /** Owner of PhlimboV3 or an allowlisted admin; unlocks the Reservoir Ratchet staking row. */
+  hasAdminAccess?: boolean;
 }
 
 export default function NFTListTab({
   subTab,
   onSubTabChange,
+  hasAdminAccess = false,
 }: NFTListTabProps) {
   const { addToast } = useToast();
   // The Step Lock panel shows for every user wherever StepLockGate is deployed.
@@ -225,7 +228,7 @@ export default function NFTListTab({
         </div>
       ) : (
         <div className="max-w-4xl mx-auto">
-          <StakingSurfaceMock addToast={addToast} />
+          <StakingSurfaceMock addToast={addToast} hasAdminAccess={hasAdminAccess} />
         </div>
       )}
     </div>
