@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dedupeRows,
   discountPercent,
   formatAge,
   formatCount,
@@ -162,5 +163,23 @@ describe('summaries', () => {
 
     const empty = summarizeBatchMints([]);
     expect(empty).toMatchObject({ batches: 0, mintedTotal: 0n, freeTotal: 0n, avgDiscountPercent: 0, firstTimestamp: null });
+  });
+});
+
+describe('dedupeRows', () => {
+  const r = (txHash: string, logIndex: number, tag: string) => ({ txHash, logIndex, blockNumber: 1, tag });
+  it('unions sets keyed on lower-cased txHash:logIndex, first occurrence wins', () => {
+    const a = [r('0xAA', 0, 'frozen'), r('0xbb', 1, 'frozen')];
+    const b = [r('0xaa', 0, 'live'), r('0xaa', 1, 'live'), r('0xcc', 0, 'live')];
+    const out = dedupeRows(a, b);
+    expect(out.map((x) => `${x.txHash}:${x.logIndex}:${x.tag}`)).toEqual([
+      '0xAA:0:frozen',
+      '0xbb:1:frozen',
+      '0xaa:1:live',
+      '0xcc:0:live',
+    ]);
+  });
+  it('handles empty sets', () => {
+    expect(dedupeRows([], [])).toEqual([]);
   });
 });

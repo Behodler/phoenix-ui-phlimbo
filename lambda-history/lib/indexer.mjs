@@ -3,10 +3,11 @@
 import {
   ANTIMATTER,
   ANTIMATTER_BOOSTER,
-  BATCH_MINTER_DISCOUNT,
+  BATCH_MINTER_LOCKABLE,
   CHAIN_ID,
   EVENTS,
   NFT_BONFIRE,
+  RETIRED_BATCH_MINTER_DISCOUNT,
   SCAN,
   SCHEMA_VERSION,
   STABLE_STAKER_V2,
@@ -20,6 +21,7 @@ import {
   emptyDoc,
   isZeroAddress,
   mergeRows,
+  migrateDoc,
   replaceRows,
   rowCount,
 } from './history.mjs';
@@ -52,8 +54,26 @@ export async function runIndexer({
   const boosterOn = !isZeroAddress(booster?.address);
   // 1. Read. Any failure other than "not found" aborts the run without writing.
   const read = await store.read();
-  const prev = read
-    ? assertValidDoc(read, { chainId: CHAIN_ID, version: SCHEMA_VERSION })
+  // 1a. Migrate a legacy doc (retired-minter rows + `batchMint` cursor) BEFORE
+  // validating it and BEFORE `prev` is fixed, so the shrink guard below compares
+  // against the migrated baseline and the dropped rows never trip it.
+  let migration = { migrated: false, dropped: 0 };
+  let readDoc = read;
+  if (read) {
+    migration = migrateDoc(read, {
+      cutoffBlock: RETIRED_BATCH_MINTER_DISCOUNT.cutoffBlock,
+      deployBlock: BATCH_MINTER_LOCKABLE.deployBlock,
+    });
+    readDoc = migration.doc;
+    if (migration.migrated) {
+      log(
+        `[migrate] dropped ${migration.dropped} retired-minter batchMints row(s) (blockNumber < ${RETIRED_BATCH_MINTER_DISCOUNT.cutoffBlock}); ` +
+          `cursor batchMint removed, batchMintLockable set to ${readDoc.cursors.batchMintLockable}`,
+      );
+    }
+  }
+  const prev = readDoc
+    ? assertValidDoc(readDoc, { chainId: CHAIN_ID, version: SCHEMA_VERSION })
     : emptyDoc({
         chainId: CHAIN_ID,
         version: SCHEMA_VERSION,
@@ -61,7 +81,7 @@ export async function runIndexer({
           bonfire: NFT_BONFIRE.deployBlock,
           antimatter: ANTIMATTER.deployBlock,
           stableStaker: STABLE_STAKER_V2.deployBlock,
-          batchMint: BATCH_MINTER_DISCOUNT.deployBlock,
+          batchMintLockable: BATCH_MINTER_LOCKABLE.deployBlock,
         },
       });
   log(read ? `read history.json: ${rowCount(prev)} rows, cursors ${JSON.stringify(prev.cursors)}` : 'history.json not found; starting from deploy blocks');
@@ -207,13 +227,15 @@ export async function runIndexer({
     }
   }
 
-  // 3c. Discount batch mints (payer = tx.from; one getTransaction per batch).
+  // 3c. Batch mints from the live (step-lock) lockable minter only; the retired
+  // discount minter is frozen in the UI and never scanned again
+  // (payer = tx.from; one getTransaction per batch).
   {
     const res = await scanRange({
       ...scanOpts('batchMints'),
-      fromBlock: doc.cursors.batchMint + 1,
+      fromBlock: doc.cursors.batchMintLockable + 1,
       fetchChunk: (f, t) =>
-        chain.getLogs({ address: BATCH_MINTER_DISCOUNT.address, event: EVENTS.batchMinted, fromBlock: f, toBlock: t }),
+        chain.getLogs({ address: BATCH_MINTER_LOCKABLE.address, event: EVENTS.batchMinted, fromBlock: f, toBlock: t }),
     });
     try {
       const ts = await timestamps(res.items);
@@ -225,7 +247,7 @@ export async function runIndexer({
       }
       const { rows: merged, added } = mergeRows(doc.batchMints, rows);
       doc.batchMints = merged;
-      doc.cursors.batchMint = Math.max(doc.cursors.batchMint, res.lastScanned);
+      doc.cursors.batchMintLockable = Math.max(doc.cursors.batchMintLockable, res.lastScanned);
       stats.batchMints = { added, stoppedBy: res.stoppedBy, cursor: res.lastScanned };
     } catch (err) {
       log(`[batchMints] enrichment failed, cursor not advanced: ${err?.message ?? err}`);
@@ -242,12 +264,14 @@ export async function runIndexer({
     if (counts[k] < prev[k].length) throw new Error(`refusing to write: ${k} would shrink ${prev[k].length} → ${counts[k]}`);
   }
   let wrote = false;
-  if (added > 0 || replaced > 0 || cursorMoved || !read) {
+  // A migration always writes, even if no scan advanced (e.g. out of time), so
+  // the stored doc never stays on the legacy shape.
+  if (added > 0 || replaced > 0 || cursorMoved || migration.migrated || !read) {
     doc.generatedAt = now().toISOString();
     await store.write(doc);
     wrote = true;
   }
-  const summary = { toBlock, wrote, added, replaced, counts, cursors: doc.cursors, stats };
+  const summary = { toBlock, wrote, added, replaced, counts, cursors: doc.cursors, stats, migration: { migrated: migration.migrated, dropped: migration.dropped } };
   log(`summary ${JSON.stringify(summary)}`);
   return summary;
 }

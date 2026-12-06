@@ -3,7 +3,8 @@
 // The Lambda cannot import the UI's ContractAddresses, so the four mainnet
 // sources are pinned here. Provenance (verified 2026-11-19, story 098):
 //   addresses — phase-2-staging server/deployments/mainnet-addresses.ts
-//               (keys NFTBonfire, Antimatter, StableStakerV2, NudgeDiscountBatchMinter)
+//               (keys NFTBonfire, Antimatter, StableStakerV2; batch minter: see
+//               BATCH_MINTER_LOCKABLE below)
 //   blocks    — phase-2-staging broadcast/**/1/ receipts:
 //               DeployNFTBonfireMainnet.s.sol, CutoverStableStakerV2Mainnet.s.sol,
 //               DeployMainnetNudgeDiscount.s.sol
@@ -50,10 +51,33 @@ export const STABLE_STAKER_V2 = {
   address: '0xA6d3fc83C91B8319D219cEB12B46e3dfF064B58F',
   deployBlock: 26042919,
 };
-// nft-staking/src/BatchNFTMinterNudgeDiscount.sol L358-365
-export const BATCH_MINTER_DISCOUNT = {
+// nft-staking/src/BatchNFTMinterNudgeDiscountLockable.sol L457 (BatchMinted, same
+// signature as the retired minter). The live (step-lock) batch minter, the
+// only batch-mint source the indexer scans.
+// Provenance (verified 2026-12-06, story 109):
+//   address — phase-2-staging server/deployments/mainnet-addresses.ts key
+//             NudgeDiscountLockableBatchMinter
+//   block   — phase-2-staging broadcast/DeployMainnetStepLock.s.sol/1/
+//             run-1796349996261.json, BatchNFTMinterNudgeDiscountLockable CREATE
+//             receipt (tx 0x1b2b1cf5…58a1, blockNumber 0x1952d0f = 26553615,
+//             contractAddress matches the address book). NOT run-latest.json,
+//             which is a later 2-tx resume run without this CREATE.
+export const BATCH_MINTER_LOCKABLE = {
+  address: '0x67Ea62610B035EdfA767a7d55a99432A48D6E50f',
+  deployBlock: 26553615,
+};
+
+// nft-staking/src/BatchNFTMinterNudgeDiscount.sol L358-365. RETIRED at the
+// 2026-12-04 step-lock cutover and never scanned again. Its 34 BatchMinted rows
+// (blocks 26448947 → 26552650) are frozen in the UI at
+// src/data/history/nudgeDiscountMinterBatchMints.mainnet.json. migrateDoc drops
+// every batchMints row with blockNumber < cutoffBlock (the live minter's deploy
+// block; rows carry no minter address) and replaces the legacy `batchMint`
+// cursor with `batchMintLockable`.
+export const RETIRED_BATCH_MINTER_DISCOUNT = {
   address: '0xD41235bC400BAEDD23aA416Db1F62c944981C42a',
   deployBlock: 26445089,
+  cutoffBlock: 26553615,
 };
 
 // antimatter/src/AntimatterBooster.sol L305-339. Boosted annihilations call

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { useEventHistory } from '../../../hooks/useEventHistory';
+import { useEventHistory, type BatchMintRow } from '../../../hooks/useEventHistory';
+import retiredMinterBatchMints from '../../../data/history/nudgeDiscountMinterBatchMints.mainnet.json';
 import RecentHistorySection, {
   AddressLink,
   AgeLink,
@@ -14,6 +15,7 @@ import RecentHistorySection, {
 import {
   BATCH_MINT_PAYMENT_DECIMALS,
   FREE_GREEN,
+  dedupeRows,
   discountPercent,
   formatCount,
   formatTokenAmount,
@@ -27,12 +29,30 @@ import { LIQUID_SKY_PHOENIX_DISPATCHER_INDEX, historyNftFor } from './historyNft
 const TEMPLATE = '70px minmax(0,1fr) 56px 56px 110px 56px';
 
 /**
+ * Frozen history of the retired NudgeDiscountBatchMinter (0xD412…C42a), retired at
+ * the 2026-12-04 step-lock cutover: 34 rows, blocks 26448947 → 26552650, captured
+ * from the live history.json before the indexer stopped tracking that minter
+ * (story 109). The indexer now only serves the live lockable minter's rows.
+ */
+const RETIRED_MINTER_BATCH_MINTS: readonly BatchMintRow[] = retiredMinterBatchMints as BatchMintRow[];
+
+/**
  * "Recent batch mints" under the NFT › Whale discount panel. Every batch mint is
  * Liquid Sky Phoenix. `divider` is off when the host already frames it in its own card.
+ *
+ * Rows = frozen retired-minter rows ∪ live `history.batchMints`, deduped on
+ * `txHash:logIndex` so a pre-migration live file (which still carries the old rows)
+ * never doubles them. `frozenRows` exists for tests.
  */
-export default function RecentBatchMints({ divider = true }: { divider?: boolean } = {}) {
+export default function RecentBatchMints({
+  divider = true,
+  frozenRows = RETIRED_MINTER_BATCH_MINTS,
+}: { divider?: boolean; frozenRows?: readonly BatchMintRow[] } = {}) {
   const { history, isLoading } = useEventHistory();
-  const rows = useMemo(() => newestFirst(history?.batchMints ?? []), [history]);
+  const rows = useMemo(
+    () => newestFirst(dedupeRows(frozenRows, history?.batchMints ?? [])),
+    [history, frozenRows]
+  );
   const summary = useMemo(() => summarizeBatchMints(rows), [rows]);
   const lsp = historyNftFor(LIQUID_SKY_PHOENIX_DISPATCHER_INDEX);
   const nowMs = Date.now();

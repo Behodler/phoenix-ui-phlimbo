@@ -7,7 +7,10 @@ import RecentAnnihilations from './RecentAnnihilations';
 import RecentBurns from './RecentBurns';
 import RecentBatchMints from './RecentBatchMints';
 import { ALICE, BOB, FIXTURE_NOW_MS, jsonResponse, makeHistoryFixture, makeHistoryFixtureWithBoost } from './historyFixture';
-import type { EventHistory } from '../../../hooks/useEventHistory';
+import type { BatchMintRow, EventHistory } from '../../../hooks/useEventHistory';
+import retiredMinterBatchMints from '../../../data/history/nudgeDiscountMinterBatchMints.mainnet.json';
+
+const FROZEN = retiredMinterBatchMints as BatchMintRow[];
 
 function renderWithHistory(ui: ReactElement, history: EventHistory | 'error' = makeHistoryFixture()) {
   const fetchMock =
@@ -145,7 +148,7 @@ describe('RecentBurns', () => {
 
 describe('RecentBatchMints', () => {
   it('renders the LSP header, tiles, summary line, table and phone cards', async () => {
-    renderWithHistory(<RecentBatchMints />);
+    renderWithHistory(<RecentBatchMints frozenRows={[]} />);
     const section = await screen.findByTestId('history-batch-mints');
     expect(within(section).getByText('Liquid Sky Phoenix')).toBeInTheDocument();
     expect(await within(section).findByText('NFTs minted')).toBeInTheDocument();
@@ -171,8 +174,58 @@ describe('RecentBatchMints', () => {
   });
 
   it('shows the 18 Nov empty state when there are no batch mints', async () => {
-    renderWithHistory(<RecentBatchMints />, makeHistoryFixture({ batchMints: [] }));
+    renderWithHistory(<RecentBatchMints frozenRows={[]} />, makeHistoryFixture({ batchMints: [] }));
     expect(await screen.findByText('No batch mints yet — history starts 18 Nov 2026')).toBeInTheDocument();
     expect(screen.getByText('Avg. discount').nextSibling).toHaveTextContent('—');
+  });
+});
+
+describe('RecentBatchMints — frozen retired-minter rows (story 109)', () => {
+  // Rows of the live lockable minter, shaped like the post-migration history.json.
+  const NEW_MINTER_ROWS: BatchMintRow[] = [
+    { txHash: `0x${'ab'.repeat(32)}`, logIndex: 3, blockNumber: 26569448, timestamp: 1795_600_000, recipient: BOB, payer: BOB, free: '2', paid: '3', paidCost: (300n * 10n ** 18n).toString(), potReservedUSDC: '0', owedAdded: '0' },
+  ];
+  const frozenMinted = FROZEN.reduce((n, r) => n + BigInt(r.free) + BigInt(r.paid), 0n);
+
+  it('the committed file is exactly the 34 retired-minter rows, blocks 26448947 → 26552650', () => {
+    expect(FROZEN).toHaveLength(34);
+    expect(Math.min(...FROZEN.map((r) => r.blockNumber))).toBe(26448947);
+    expect(Math.max(...FROZEN.map((r) => r.blockNumber))).toBe(26552650);
+    expect(FROZEN.every((r) => r.blockNumber < 26553615)).toBe(true);
+    expect(new Set(FROZEN.map((r) => `${r.txHash.toLowerCase()}:${r.logIndex}`)).size).toBe(34);
+  });
+
+  it('renders the frozen rows with no live rows', async () => {
+    renderWithHistory(<RecentBatchMints />, makeHistoryFixture({ batchMints: [] }));
+    const section = await screen.findByTestId('history-batch-mints');
+    expect(await within(section).findByText('34 batches since 19 Nov 2026')).toBeInTheDocument();
+    expect(screen.queryByText(/No batch mints yet/)).not.toBeInTheDocument();
+  });
+
+  it('a pre-migration live file (still carrying the old rows) shows each frozen row exactly once', async () => {
+    renderWithHistory(<RecentBatchMints />, makeHistoryFixture({ batchMints: FROZEN.map((r) => ({ ...r, txHash: r.txHash.toUpperCase().replace('0X', '0x') })) }));
+    const section = await screen.findByTestId('history-batch-mints');
+    expect(await within(section).findByText('34 batches since 19 Nov 2026')).toBeInTheDocument();
+  });
+
+  it('a post-migration live file (new-minter rows only) merges with the frozen rows, newest first, and the summary counts both', async () => {
+    renderWithHistory(<RecentBatchMints />, makeHistoryFixture({ batchMints: NEW_MINTER_ROWS }));
+    const section = await screen.findByTestId('history-batch-mints');
+    expect(await within(section).findByText('35 batches since 19 Nov 2026')).toBeInTheDocument();
+    const tiles = within(section).getByText('NFTs minted').parentElement!.parentElement!;
+    expect(tiles).toHaveTextContent(`NFTs minted${(frozenMinted + 5n).toLocaleString('en-US')}`);
+
+    await expand(/Recent batch mints/);
+    const rows = within(within(section).getByTestId('history-table')).getAllByTestId('history-table-row');
+    // newest (block 26569448) first, then the newest frozen row
+    expect(rows[0]).toHaveTextContent('300.00');
+    const newestFrozen = [...FROZEN].sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex)[0];
+    const link = within(rows[1]).getAllByRole('link').find((a) => a.getAttribute('href')?.includes('/tx/'));
+    expect(link?.getAttribute('href')).toContain(newestFrozen.txHash);
+  });
+
+  it('keeps "History unavailable" when the live fetch fails, even with frozen rows', async () => {
+    renderWithHistory(<RecentBatchMints />, 'error');
+    expect(await screen.findByText(/unavailable/i, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
