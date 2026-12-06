@@ -11,7 +11,12 @@ there is no API, no API key and no subgraph.
 | Antimatter annihilations | Antimatter `0x9CA92B527012DfC6Fdca7B7493C722D5901FF151` | `Annihilated(stable, annihilator, recipient, amount, stableAmount, phUSDAmount)` |
 | (Stake-tab attribution) | StableStakerV2 `0xA6d3fc83C91B8319D219cEB12B46e3dfF064B58F` | `AutoAnnihilated(token, user, …)` |
 | (Boost attribution) | AntimatterBooster `0xbb8bF9C05160bB45A2ef920AfD09Bc4ab0258a2C` | `BoostedAnnihilation(user, recipient, stable, amount, stableAmount, basePhUSD, bonusPhUSD)` |
-| Discount batch mints | BatchNFTMinterNudgeDiscount `0xD41235bC400BAEDD23aA416Db1F62c944981C42a` | `BatchMinted(recipient, free, paid, paidCost, potReservedUSDC, owedAdded)` |
+| Batch mints (live, step-lock) | BatchNFTMinterNudgeDiscountLockable `0x67Ea62610B035EdfA767a7d55a99432A48D6E50f` (address-book key `NudgeDiscountLockableBatchMinter`, deploy block 26553615) | `BatchMinted(recipient, free, paid, paidCost, potReservedUSDC, owedAdded)` |
+
+The retired BatchNFTMinterNudgeDiscount `0xD41235bC400BAEDD23aA416Db1F62c944981C42a` is no longer
+scanned. It stopped at the 2026-12-04 step-lock cutover, and its 34 rows (blocks 26448947 →
+26552650) are frozen in the UI at `src/data/history/nudgeDiscountMinterBatchMints.mainnet.json`.
+See *Retiring a batch minter* below.
 
 Addresses, deploy blocks and event signatures live in `lib/config.mjs`, with their provenance
 (phase-2-staging `mainnet-addresses.ts`, its broadcast receipts, and the
@@ -36,7 +41,7 @@ Addresses, deploy blocks and event signatures live in `lib/config.mjs`, with the
   "version": 1,
   "chainId": 1,
   "generatedAt": "<ISO timestamp>",
-  "cursors": { "bonfire": <lastScannedBlock>, "antimatter": <n>, "stableStaker": <n>, "batchMint": <n> },
+  "cursors": { "bonfire": <lastScannedBlock>, "antimatter": <n>, "stableStaker": <n>, "batchMintLockable": <n> },
   "tokens": { "<lowercased stable address>": { "symbol": "USDC", "decimals": 6 } },
   "bonfireBurns":  [ { "txHash", "logIndex", "blockNumber", "timestamp", "burner", "tokenId", "payout" } ],
   "annihilations": [ { "txHash", "logIndex", "blockNumber", "timestamp", "user", "source": "forge"|"stake"|"boost", "stable", "amount", "stableAmount", "phUSDAmount", "bonusPhUSD"? } ],
@@ -66,6 +71,9 @@ Addresses, deploy blocks and event signatures live in `lib/config.mjs`, with the
   schema stays v1 and the booster has no cursor of its own.
 - `batchMints[].payer` is the tx sender (the event carries only `recipient`). Effective
   discount ≈ `free / (free + paid)`.
+- `batchMints` holds only the live lockable minter's rows (`blockNumber >= 26553615`), and its
+  cursor is `batchMintLockable`. A doc still carrying the legacy `batchMint` cursor is migrated
+  on read (see *Retiring a batch minter*). Rows carry no minter address.
 
 ## How a run works
 
@@ -144,6 +152,30 @@ No API Gateway, no Function URL, no CloudFront invalidation (max-age=300 suffice
 No cursor needs resetting. The next run's stale-row repair re-attributes any boosted annihilation
 indexed before the address was configured, so those rows stop showing `user` = booster.
 Set the address to `0x000…000` to disable booster scanning and repair altogether.
+
+## Retiring a batch minter
+
+The batch-mint source is one minter at a time, under one cursor. When a minter is retired
+(e.g. the 2026-12-04 step-lock cutover, story 109), its history is final, so:
+
+1. **Freeze its rows.** Before redeploying the Lambda, copy the live `history.json`
+   `batchMints` rows with `blockNumber <` the new minter's deploy block into a committed UI file
+   under `src/data/history/` (here `nudgeDiscountMinterBatchMints.mainnet.json`).
+   `RecentBatchMints` merges frozen and live rows, deduped on `txHash:logIndex`, so the frozen
+   file and a not-yet-migrated live file can coexist.
+2. **Repoint.** In `lib/config.mjs`, put the new minter's `{ address, deployBlock }` in the live
+   constant (address from phase-2-staging `server/deployments/mainnet-addresses.ts`; deploy block
+   from the CREATE receipt in that deploy's timestamped broadcast file. `run-latest.json` is only
+   the last run and may be a resume without the CREATE). Record the retired minter and the cutoff
+   block.
+3. **Migrate.** `migrateDoc` in `lib/history.mjs` runs on read, before validation and before the
+   shrink-guard baseline is fixed. If the new cursor key is missing, it drops `batchMints` rows
+   below the cutoff, deletes the old cursor and sets the new one to deployBlock − 1. Every other
+   cursor and array is untouched, and a migrated doc is always written. It is idempotent, so
+   later runs do nothing. A further retirement needs a new cursor key and a new migration step
+   in the same shape.
+4. Run `yarn test:run`, redeploy (`./deploy.sh`), invoke once, check the logs for `[migrate]`,
+   then deploy the UI build so the frozen rows are live.
 
 ## Invoke / test
 

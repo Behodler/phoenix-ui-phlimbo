@@ -3,6 +3,7 @@
 import { getAddress } from 'viem';
 
 export const ARRAY_KEYS = ['bonfireBurns', 'annihilations', 'batchMints'];
+export const CURSOR_KEYS = ['bonfire', 'antimatter', 'stableStaker', 'batchMintLockable'];
 
 /**
  * A fresh v1 document. Each cursor starts one block before the source's
@@ -17,7 +18,7 @@ export function emptyDoc({ chainId, version, deployBlocks }) {
       bonfire: deployBlocks.bonfire - 1,
       antimatter: deployBlocks.antimatter - 1,
       stableStaker: deployBlocks.stableStaker - 1,
-      batchMint: deployBlocks.batchMint - 1,
+      batchMintLockable: deployBlocks.batchMintLockable - 1,
     },
     tokens: {},
     bonfireBurns: [],
@@ -35,7 +36,7 @@ export function assertValidDoc(doc, { chainId, version }) {
   if (!doc || typeof doc !== 'object') throw new Error('history doc is not an object');
   if (doc.version !== version) throw new Error(`history doc version ${doc.version} != ${version}`);
   if (doc.chainId !== chainId) throw new Error(`history doc chainId ${doc.chainId} != ${chainId}`);
-  for (const k of ['bonfire', 'antimatter', 'stableStaker', 'batchMint']) {
+  for (const k of CURSOR_KEYS) {
     if (!Number.isInteger(doc.cursors?.[k])) throw new Error(`history doc cursor ${k} missing`);
   }
   if (!doc.tokens || typeof doc.tokens !== 'object') throw new Error('history doc tokens missing');
@@ -43,6 +44,39 @@ export function assertValidDoc(doc, { chainId, version }) {
     if (!Array.isArray(doc[k])) throw new Error(`history doc ${k} is not an array`);
   }
   return doc;
+}
+
+/**
+ * One-time migration off the retired NudgeDiscountBatchMinter (story 109).
+ * Pure: returns { doc, migrated, dropped } and never mutates its input.
+ *
+ * A doc that already has an integer `cursors.batchMintLockable` is returned
+ * unchanged (idempotent). Otherwise every batchMints row with
+ * blockNumber < cutoffBlock is dropped (rows carry no minter address; the
+ * retired minter's history is frozen in the UI), the legacy `batchMint` cursor
+ * is deleted and `batchMintLockable` is set to deployBlock − 1 so the next scan
+ * backfills the live minter from its deploy block. Every other cursor, array
+ * and the tokens map are left untouched.
+ *
+ * Must run BEFORE assertValidDoc (which requires batchMintLockable) and before
+ * the indexer fixes its shrink-guard baseline.
+ */
+export function migrateDoc(doc, { cutoffBlock, deployBlock }) {
+  if (Number.isInteger(doc?.cursors?.batchMintLockable)) return { doc, migrated: false, dropped: 0 };
+  if (!doc || typeof doc !== 'object' || !doc.cursors || typeof doc.cursors !== 'object') {
+    // Malformed: leave it for assertValidDoc to reject.
+    return { doc, migrated: false, dropped: 0 };
+  }
+  const next = structuredClone(doc);
+  let dropped = 0;
+  if (Array.isArray(next.batchMints)) {
+    const kept = next.batchMints.filter((r) => r.blockNumber >= cutoffBlock);
+    dropped = next.batchMints.length - kept.length;
+    next.batchMints = kept;
+  }
+  delete next.cursors.batchMint;
+  next.cursors.batchMintLockable = deployBlock - 1;
+  return { doc: next, migrated: true, dropped };
 }
 
 /** bigint → decimal string; everything else unchanged. */

@@ -10,6 +10,7 @@ import {
   replaceRows,
   stringifyDoc,
   toDecString,
+  migrateDoc,
 } from '../lib/history.mjs';
 
 const STAKER = '0xA6d3fc83C91B8319D219cEB12B46e3dfF064B58F';
@@ -271,10 +272,10 @@ describe('replaceRows', () => {
 
 describe('document validation', () => {
   const opts = { chainId: 1, version: 1 };
-  const doc = emptyDoc({ ...opts, deployBlocks: { bonfire: 10, antimatter: 20, stableStaker: 30, batchMint: 40 } });
+  const doc = emptyDoc({ ...opts, deployBlocks: { bonfire: 10, antimatter: 20, stableStaker: 30, batchMintLockable: 40 } });
 
   it('starts cursors one block before each deploy block', () => {
-    expect(doc.cursors).toEqual({ bonfire: 9, antimatter: 19, stableStaker: 29, batchMint: 39 });
+    expect(doc.cursors).toEqual({ bonfire: 9, antimatter: 19, stableStaker: 29, batchMintLockable: 39 });
     expect(() => assertValidDoc(doc, opts)).not.toThrow();
   });
 
@@ -284,5 +285,52 @@ describe('document validation', () => {
     expect(() => assertValidDoc({ ...doc, chainId: 11155111 }, opts)).toThrow();
     expect(() => assertValidDoc({ ...doc, annihilations: {} }, opts)).toThrow();
     expect(() => assertValidDoc({ ...doc, cursors: { ...doc.cursors, bonfire: '9' } }, opts)).toThrow();
+  });
+
+  it('requires batchMintLockable (a legacy batchMint-only doc is rejected until migrated)', () => {
+    const { batchMintLockable: _n, ...legacyCursors } = doc.cursors;
+    expect(() => assertValidDoc({ ...doc, cursors: { ...legacyCursors, batchMint: 39 } }, opts)).toThrow(/batchMintLockable/);
+  });
+});
+
+describe('migrateDoc', () => {
+  const opts = { cutoffBlock: 100, deployBlock: 100 };
+  const row = (c, blockNumber) => ({ txHash: '0x' + c.repeat(64), logIndex: 0, blockNumber });
+  const legacy = () => ({
+    version: 1,
+    chainId: 1,
+    generatedAt: 'x',
+    cursors: { bonfire: 500, antimatter: 501, stableStaker: 501, batchMint: 502 },
+    tokens: { '0xabc': { symbol: 'USDC', decimals: 6 } },
+    bonfireBurns: [row('1', 50)],
+    annihilations: [row('2', 60)],
+    batchMints: [row('3', 10), row('4', 99), row('5', 100), row('6', 150)],
+  });
+
+  it('drops rows below the cutoff, replaces the cursor, leaves everything else alone, and does not mutate its input', () => {
+    const input = legacy();
+    const snapshot = structuredClone(input);
+    const { doc, migrated, dropped } = migrateDoc(input, opts);
+    expect(migrated).toBe(true);
+    expect(dropped).toBe(2);
+    expect(doc.batchMints.map((r) => r.blockNumber)).toEqual([100, 150]);
+    expect(doc.cursors).toEqual({ bonfire: 500, antimatter: 501, stableStaker: 501, batchMintLockable: 99 });
+    expect(doc.bonfireBurns).toEqual(input.bonfireBurns);
+    expect(doc.annihilations).toEqual(input.annihilations);
+    expect(doc.tokens).toEqual(input.tokens);
+    expect(input).toEqual(snapshot);
+    expect(() => assertValidDoc(doc, { chainId: 1, version: 1 })).not.toThrow();
+  });
+
+  it('is idempotent: an already-migrated doc is returned unchanged', () => {
+    const once = migrateDoc(legacy(), opts).doc;
+    const twice = migrateDoc(once, opts);
+    expect(twice).toEqual({ doc: once, migrated: false, dropped: 0 });
+    expect(twice.doc).toBe(once);
+  });
+
+  it('leaves a malformed doc for assertValidDoc to reject', () => {
+    expect(migrateDoc(null, opts)).toEqual({ doc: null, migrated: false, dropped: 0 });
+    expect(migrateDoc({ version: 1 }, opts).migrated).toBe(false);
   });
 });

@@ -92,6 +92,21 @@ export function newestFirst<T extends { blockNumber: number; logIndex: number }>
   return [...rows].sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex);
 }
 
+/**
+ * Unions row sets deduped on `txHash.toLowerCase():logIndex` (the indexer's
+ * `rowKey`); the first occurrence wins. Order is not preserved — sort after.
+ */
+export function dedupeRows<T extends { txHash: string; logIndex: number }>(...sets: readonly (readonly T[])[]): T[] {
+  const seen = new Map<string, T>();
+  for (const rows of sets) {
+    for (const r of rows) {
+      const key = `${r.txHash.toLowerCase()}:${r.logIndex}`;
+      if (!seen.has(key)) seen.set(key, r);
+    }
+  }
+  return [...seen.values()];
+}
+
 /** Token metadata for a stable, looked up case-insensitively. */
 export function tokenMetaFor(
   tokens: Record<string, HistoryTokenMeta>,
