@@ -1,4 +1,4 @@
-// phusd-tvl-snapshot — scheduled (12h) Lambda.
+// phusd-tvl-snapshot — scheduled (weekly) Lambda.
 //
 // Reads Phoenix TVL from Ethereum mainnet in one multicall, appends (or replaces) today's
 // snapshot in s3://$BUCKET/$OBJECT_KEY (tvl.json, schema v1), and embeds DefiLlama's own TVL

@@ -1,7 +1,7 @@
 {
   "name": "phusd-tvl-snapshot",
   "version": "1.0.0",
-  "description": "Scheduled Lambda that writes a daily Phoenix TVL snapshot (by category) from Ethereum mainnet into s3://phusd.behodler.io/tvl.json.",
+  "description": "Scheduled Lambda that writes a weekly Phoenix TVL snapshot (by category) from Ethereum mainnet into s3://phusd.behodler.io/tvl.json.",
   "main": "index.mjs",
   "type": "module",
   "private": true,

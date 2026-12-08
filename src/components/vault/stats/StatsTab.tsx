@@ -59,7 +59,7 @@ export default function StatsTab() {
       <div className="mb-5">
         <h2 className="text-2xl font-bold text-foreground mb-2">Stats</h2>
         <p className="text-sm text-muted-foreground">
-          Total value locked in Phoenix, read from Ethereum mainnet twice a day.
+          Total value locked in Phoenix, read from Ethereum mainnet.
         </p>
       </div>
 

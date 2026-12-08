@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Idempotent deploy for the TVL snapshot Lambda + its 12-hour schedule.
+# Idempotent deploy for the TVL snapshot Lambda + its weekly schedule.
 #
 # Safe to re-run. First run creates: the Lambda execution role, the function,
 # the EventBridge Scheduler role and the schedule. Later runs update the code,
@@ -21,8 +21,9 @@ OBJECT_KEY="${OBJECT_KEY:-tvl.json}"
 FUNCTION_NAME="${FUNCTION_NAME:-phusd-tvl-snapshot}"
 ROLE_NAME="${ROLE_NAME:-phusd-tvl-snapshot-role}"
 SCHEDULER_ROLE_NAME="${SCHEDULER_ROLE_NAME:-phusd-tvl-scheduler-role}"
+# The name predates the move to a weekly cadence; kept so redeploys update the live schedule in place.
 SCHEDULE_NAME="${SCHEDULE_NAME:-phusd-tvl-snapshot-12h}"
-SCHEDULE_EXPRESSION="${SCHEDULE_EXPRESSION:-rate(12 hours)}"
+SCHEDULE_EXPRESSION="${SCHEDULE_EXPRESSION:-rate(7 days)}"
 RUNTIME="${RUNTIME:-nodejs22.x}"
 ARCH="${ARCH:-arm64}"
 MEMORY="${MEMORY:-256}"

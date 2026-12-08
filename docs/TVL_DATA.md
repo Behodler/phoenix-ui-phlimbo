@@ -8,7 +8,7 @@ that the UI fetches at a root-relative path.
 |---|---|
 | Object | `s3://phusd.behodler.io/tvl.json` |
 | URL | `https://phoenixdefi.app/tvl.json` (fetch as `/tvl.json`) |
-| Writer | the `phusd-tvl-snapshot` Lambda, every 12 h (`lambda-tvl/`) |
+| Writer | the `phusd-tvl-snapshot` Lambda, once a week (`lambda-tvl/`) |
 | Cache | `Cache-Control: public, max-age=300`; no CloudFront invalidation |
 | Contents | one TVL snapshot per UTC day, by category, plus DefiLlama's own series |
 | Reader | the **Stats** tab (`/stats`, `src/components/vault/stats/`) via `src/hooks/useTvl.ts` |

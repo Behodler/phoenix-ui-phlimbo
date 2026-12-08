@@ -1,7 +1,7 @@
 # phusd-tvl-snapshot
 
-A scheduled AWS Lambda that takes one Phoenix TVL reading from Ethereum mainnet twice a day and
-publishes the daily history as one static file, `s3://phusd.behodler.io/tvl.json`, served by
+A scheduled AWS Lambda that takes one Phoenix TVL reading from Ethereum mainnet once a week and
+publishes the history as one static file, `s3://phusd.behodler.io/tvl.json`, served by
 CloudFront at `https://phoenixdefi.app/tvl.json`. The UI's Stats tab fetches that file. There is
 no API, no API key and no subgraph. It follows the same pattern as `lambda-history/`.
 
@@ -139,7 +139,7 @@ cd lambda-tvl
 
 Creates or updates only `phusd-tvl-*` resources: the `phusd-tvl-snapshot-role` (basic execution
 plus `s3:GetObject`/`s3:PutObject` on `tvl.json` only), the `phusd-tvl-snapshot` function, the
-`phusd-tvl-scheduler-role` and the `phusd-tvl-snapshot-12h` schedule (`rate(12 hours)`).
+`phusd-tvl-scheduler-role` and the `phusd-tvl-snapshot-12h` schedule (`rate(7 days)`; the name predates the weekly cadence).
 
 ## First run, backfill and checks
 
@@ -165,7 +165,7 @@ put it back.
 
 ## Cost
 
-Twice a day for a few seconds at 256 MB is inside Lambda's and EventBridge Scheduler's free
+Once a week for a few seconds at 256 MB is inside Lambda's and EventBridge Scheduler's free
 allowances. One small S3 object. Free public RPCs. No VPC, NAT or API Gateway.
 
 ## Safety
