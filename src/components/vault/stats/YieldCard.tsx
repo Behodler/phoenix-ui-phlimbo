@@ -4,9 +4,9 @@ import YieldChart from './YieldChart';
 import { yieldSeries } from './yieldFormat';
 
 /**
- * Stats tab "Yield" card: an all-time stacked chart of the gross yield the protocol's yield
+ * "Yield" panel: an all-time stacked chart of the gross yield the protocol's yield
  * strategies generate each week, from `/yield.json` (written by the phusd-yield-indexer Lambda,
- * lambda-yield/README.md). Self-contained, so it works whether or not `tvl.json` is available.
+ * lambda-yield/README.md). Rendered by VaultPage as its own card below the Yield Funnel tab.
  */
 export default function YieldCard() {
   const { data, isLoading, isUnavailable } = useYield();
@@ -14,7 +14,7 @@ export default function YieldCard() {
   const series = useMemo(() => (data ? yieldSeries(yieldSeriesKeys(data), data.strategies) : []), [data]);
 
   return (
-    <div className="rounded-xl border border-border p-5" data-testid="yield-card">
+    <div className="phoenix-card p-6" data-testid="yield-card">
       <div className="mb-3">
         <div className="text-sm font-semibold text-foreground">Yield</div>
         <div className="text-xs text-muted-foreground">

@@ -24,6 +24,7 @@ import NFTListTab, { type NFTSubTab } from '../components/vault/NFTListTab';
 import AntimatterStakeTab from '../components/vault/antimatter/AntimatterStakeTab';
 import ForgeTab from '../components/vault/forge/ForgeTab';
 import StatsTab from '../components/vault/stats/StatsTab';
+import YieldCard from '../components/vault/stats/YieldCard';
 import Admin from '../components/vault/Admin';
 import FAQ from '../components/vault/FAQ';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
@@ -806,6 +807,15 @@ export default function VaultPage() {
               </ErrorBoundary>
             ) : null}
           </div>
+
+          {/* Weekly gross yield: its own card under the Yield Funnel panel (reads /yield.json, no chain reads) */}
+          {activeTab === "Yield Funnel" && (
+            <div className="mt-6">
+              <ErrorBoundary>
+                <YieldCard />
+              </ErrorBoundary>
+            </div>
+          )}
 
           {/* Whale Mint (nudge) panel hidden alongside the Liquid Sky Phoenix row. */}
         </section>

@@ -3,23 +3,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { TvlDoc, UseTvlResult } from '../../../hooks/useTvl';
 import { parseTvl } from '../../../hooks/useTvl';
-import type { UseYieldResult } from '../../../hooks/useYield';
 import StatsTab from './StatsTab';
 import { day } from './tvlTestDays';
-import { yieldTestDoc } from './yieldTestDoc';
 
 const mockUseTvl = vi.fn<() => UseTvlResult>();
 vi.mock('../../../hooks/useTvl', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../hooks/useTvl')>();
   return { ...actual, useTvl: () => mockUseTvl() };
-});
-
-// The Yield card has its own data source; by default it is still loading, so it adds no text
-// the TVL assertions below could collide with.
-const mockUseYield = vi.fn<() => UseYieldResult>();
-vi.mock('../../../hooks/useYield', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../hooks/useYield')>();
-  return { ...actual, useYield: () => mockUseYield() };
 });
 
 const doc = (days: TvlDoc['days'], defillama: TvlDoc['defillama'] = []): TvlDoc => ({
@@ -40,8 +30,6 @@ TODAY.categories.phoenixPools.pools = {
 describe('StatsTab', () => {
   beforeEach(() => {
     mockUseTvl.mockReset();
-    mockUseYield.mockReset();
-    mockUseYield.mockReturnValue({ data: null, isLoading: true, isUnavailable: false });
   });
 
   it('shows a fallback when tvl.json is unavailable', () => {
@@ -116,27 +104,6 @@ describe('StatsTab', () => {
     expect(screen.getByRole('img', { name: /by category/ })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'DefiLlama view' }));
     expect(screen.getByRole('img', { name: 'DefiLlama TVL' })).toBeInTheDocument();
-  });
-
-  it('renders the Yield card even when tvl.json is unavailable', () => {
-    mockUseTvl.mockReturnValue({ tvl: null, isLoading: false, isUnavailable: true });
-    mockUseYield.mockReturnValue({ data: yieldTestDoc(), isLoading: false, isUnavailable: false });
-    render(<StatsTab />);
-    expect(screen.getByText(/TVL figures are not available right now/)).toBeInTheDocument();
-    expect(screen.getByTestId('yield-card')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /weekly gross yield/i })).toBeInTheDocument();
-  });
-
-  it('renders the Yield card after the History card, before the method note', () => {
-    const yesterday = day('2026-11-29', [33000, 9400, 14000, 66000, 3100]);
-    mockUseTvl.mockReturnValue({ tvl: doc([yesterday, TODAY]), isLoading: false, isUnavailable: false });
-    mockUseYield.mockReturnValue({ data: yieldTestDoc(), isLoading: false, isUnavailable: false });
-    render(<StatsTab />);
-    const history = screen.getByRole('img', { name: /by category/ });
-    const yieldChart = screen.getByRole('img', { name: /weekly gross yield/i });
-    const method = screen.getByText(/not locked forever/);
-    expect(history.compareDocumentPosition(yieldChart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(yieldChart.compareDocumentPosition(method) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

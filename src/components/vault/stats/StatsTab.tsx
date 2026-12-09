@@ -3,7 +3,6 @@ import SegmentedControl from '../../ui/SegmentedControl';
 import { TVL_CATEGORIES, useTvl } from '../../../hooks/useTvl';
 import type { TvlCategoryKey, TvlDay } from '../../../hooks/useTvl';
 import TvlChart from './TvlChart';
-import YieldCard from './YieldCard';
 import { CATEGORY_META, formatDay, formatPrice, formatShare, formatUsd, needsEarlyPoints } from './tvlFormat';
 
 type ChartView = 'categories' | 'defillama';
@@ -178,9 +177,6 @@ export default function StatsTab() {
             )}
           </>
         )}
-
-        {/* Yield: outside the TVL gate, so it shows whether or not tvl.json is available */}
-        <YieldCard />
 
         {latest && (
           /* Method */
