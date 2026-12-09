@@ -33,6 +33,12 @@ export default defineConfig({
         target: 'https://phoenixdefi.app',
         changeOrigin: true,
       },
+      // yield.json is written only by the phusd-yield-indexer Lambda
+      // (lambda-yield/); same reason again, see docs/YIELD_DATA.md.
+      '/yield.json': {
+        target: 'https://phoenixdefi.app',
+        changeOrigin: true,
+      },
     },
   },
 })

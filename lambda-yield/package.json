@@ -1,0 +1,19 @@
+{
+  "name": "phusd-yield-indexer",
+  "version": "1.0.0",
+  "description": "Scheduled Lambda that indexes the gross yield of the mainnet StableYieldAccumulator's yield strategies (SurplusSkimmed + getYield snapshots) into a weekly series at s3://phusd.behodler.io/yield.json.",
+  "main": "index.mjs",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "rm -rf node_modules function.zip && npm install --omit=dev && npm run zip",
+    "zip": "zip -r function.zip index.mjs lib package.json node_modules >/dev/null && echo 'Wrote function.zip'",
+    "dry-run": "node scripts/dry-run.mjs"
+  },
+  "dependencies": {
+    "viem": "^2.39.3"
+  }
+}
