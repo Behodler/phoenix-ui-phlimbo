@@ -104,7 +104,7 @@ export interface UseTvlResult {
 
 /**
  * Phoenix TVL history from the static `tvl.json`. Chain-independent and wallet-free: it is
- * always mainnet data. The file changes twice a day and is cached for 5 min.
+ * always mainnet data. The file changes once a week and is cached for 5 min.
  */
 export function useTvl(): UseTvlResult {
   const { data, isLoading, isError } = useQuery({

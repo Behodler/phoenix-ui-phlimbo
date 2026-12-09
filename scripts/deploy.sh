@@ -24,10 +24,11 @@ yarn build
 aws s3 sync dist/build/assets "s3://$BUCKET/assets" --delete \
   --cache-control "public,max-age=31536000,immutable"
 
-# faq-data.json, history.json and tvl.json are written by Lambdas, not the build:
-# excluding them keeps --delete from wiping the live files.
+# faq-data.json, history.json, tvl.json and yield.json are written by Lambdas,
+# not the build: excluding them keeps --delete from wiping the live files.
 aws s3 sync dist/build "s3://$BUCKET" --delete \
   --exclude "faq-data.json" --exclude "history.json" --exclude "tvl.json" \
+  --exclude "yield.json" \
   --exclude "assets/*" --cache-control "no-cache"
 
 bash scripts/invalidateCDN.sh
