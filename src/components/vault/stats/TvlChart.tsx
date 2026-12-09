@@ -1,43 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { TvlDay } from '../../../hooks/useTvl';
 import { TVL_CATEGORIES } from '../../../hooks/useTvl';
+import { H, PAD, PLOT_H, dayTs, timeTicks, useChartWidth } from './chartKit';
 import { CATEGORY_META, earlyPoints, formatDay, formatDayShort, formatUsd, gridValues as gridFor, niceMax, stackDays } from './tvlFormat';
-
-const H = 240;
-const PAD = { top: 12, right: 12, bottom: 26, left: 52 };
-const PLOT_H = H - PAD.top - PAD.bottom;
 
 type Props =
   | { mode: 'categories'; days: TvlDay[]; earlier?: { date: string; usd: number }[] }
   | { mode: 'line'; points: { date: string; usd: number }[]; label: string };
-
-const dayTs = (date: string) => Date.parse(`${date}T00:00:00Z`);
-const DAY_MS = 86_400_000;
-
-/** Evenly spaced date ticks: first-of-month for long ranges, whole weeks for short ones. */
-function timeTicks(first: string, last: string, maxTicks: number): string[] {
-  const t0 = dayTs(first);
-  const t1 = dayTs(last);
-  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
-  let ticks: string[] = [];
-  if (t1 - t0 > 75 * DAY_MS) {
-    const d = new Date(t0);
-    let m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (d.getUTCDate() === 1 ? 0 : 1), 1)).getTime();
-    while (m <= t1) {
-      ticks.push(iso(m));
-      const n = new Date(m);
-      m = Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1);
-    }
-  } else {
-    for (let t = t0; t <= t1; t += 7 * DAY_MS) ticks.push(iso(t));
-  }
-  if (ticks.length > maxTicks) {
-    const every = Math.ceil(ticks.length / maxTicks);
-    ticks = ticks.filter((_, i) => i % every === 0);
-  }
-  return ticks;
-}
 
 /**
  * Hand-rolled SVG chart: a stacked area of the five TVL categories, or a single line (the
@@ -46,15 +16,7 @@ function timeTicks(first: string, last: string, maxTicks: number): string[] {
 export default function TvlChart(props: Props) {
   const [hover, setHover] = useState<number | null>(null);
   // Draw in real pixels so the axis labels stay readable on a phone.
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [W, setW] = useState(640);
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(([entry]) => setW(Math.max(280, Math.round(entry.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const { ref: wrapRef, width: W } = useChartWidth();
   const PLOT_W = W - PAD.left - PAD.right;
 
   const model = useMemo(() => {
