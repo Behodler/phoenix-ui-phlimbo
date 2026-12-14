@@ -35,14 +35,14 @@ export interface NFTStaticConfig {
   /**
    * When true, the mint flow routes through a batch minter (slider 1..20 + textbox)
    * instead of the single-mint path. The specific batch minter is named by
-   * `batchMinterKey`. Set on Liquid Sky Phoenix, Reservoir Ratchet, EYE ignition,
+   * `batchMinterKey`. Set on Liquid Sky Phoenix, Reservoir Ratchet, EYE Ignition,
    * Smouldering Scarcity (SCX), and Flax Wild Fire.
    */
   batchEnabled?: boolean;
   /**
    * ContractAddresses key for the batch minter this NFT routes through when
    * `batchEnabled` is true. Liquid Sky Phoenix → `BatchNFTMinter`,
-   * Reservoir Ratchet → `RatchetBatchNFTMinter`, EYE ignition → `EyeBatchNFTMinter`,
+   * Reservoir Ratchet → `RatchetBatchNFTMinter`, EYE Ignition → `EyeBatchNFTMinter`,
    * Smouldering Scarcity → `ScxBatchNFTMinter`, Flax Wild Fire → `FlxBatchNFTMinter`.
    * Each batch minter holds its own target NFT minter, payment token, and
    * dispatcher index in contract state, so the UI only needs to pick the right
@@ -124,7 +124,7 @@ export interface NFTData {
 export const nftStaticConfig: NFTStaticConfig[] = [
   {
     id: 1,
-    name: "EYE ignition",
+    name: "EYE Ignition",
     image: eyeImg,
     action: "EYE price and liquidity boosted",
     reason: "Returning value to the OG Behoblins. Patience has been rewarded!",
@@ -138,7 +138,7 @@ export const nftStaticConfig: NFTStaticConfig[] = [
     id: 2,
     name: "Liquid Sky Phoenix",
     image: sUsdsImg,
-    action: "Balancer liquidity boosted",
+    action: "Uniswap liquidity boosted",
     reason: "More liquidity with price tilting means more minting which means more yield which means more liquidity which means... you get the idea.",
     tokenPrefix: "USDS",
     tokenDisplayName: "USDS",

@@ -27,7 +27,7 @@ const BLOCKER_LABEL: Record<Exclude<BonfireBlocker, null>, string> = {
   disabled: 'Burning is switched off',
   paused: 'Burning is paused',
   'no-nft': 'No NFT to burn',
-  empty: 'The pot is empty',
+  empty: 'Nothing has accrued yet',
 };
 
 /** Wei → Antimatter, floored to 2 dp so the guarantee shown never overstates what is signed. */
@@ -100,7 +100,7 @@ export default function BonfireTool({ state }: BonfireToolProps) {
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div className="min-w-0">
               <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-pxusd-orange-300">
-                In the pot now
+                Accrued now
               </div>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span
@@ -126,7 +126,7 @@ export default function BonfireTool({ state }: BonfireToolProps) {
             <div className="mt-4">
               <div
                 role="img"
-                aria-label={`Pot ${pot2} of a ${fmtRate(maxPayout)} Antimatter cap`}
+                aria-label={`${pot2} accrued of a ${fmtRate(maxPayout)} Antimatter cap`}
                 className="h-2.5 overflow-hidden rounded-full bg-white/[0.06]"
               >
                 <span
@@ -141,7 +141,7 @@ export default function BonfireTool({ state }: BonfireToolProps) {
               </div>
             </div>
           ) : (
-            loaded && <div className="mt-4 text-[11.5px] text-muted-foreground">No cap on the pot.</div>
+            loaded && <div className="mt-4 text-[11.5px] text-muted-foreground">No cap on the accrued Antimatter.</div>
           )}
         </div>
 
@@ -159,9 +159,9 @@ export default function BonfireTool({ state }: BonfireToolProps) {
             style={{ borderColor: 'rgba(255,217,61,.3)', background: 'rgba(255,217,61,.06)' }}
           >
             <strong style={{ color: YELLOW }}>First burner takes it all.</strong> If someone burns before you in the
-            same block, the pot is empty when your transaction lands. Your burn then reverts and your NFT is kept,
+            same block, they take everything accrued before your transaction lands. Your burn then reverts and your NFT is kept,
             because it only goes through if you receive at least{' '}
-            {minPayoutNow === null ? 'the pot shown' : `${fmt2(minPayoutNow)} Antimatter`}.
+            {minPayoutNow === null ? 'the amount shown' : `${fmt2(minPayoutNow)} Antimatter`}.
           </div>
 
           <div className="-mt-3">
@@ -178,7 +178,7 @@ export default function BonfireTool({ state }: BonfireToolProps) {
         isOpen={pickerOpen}
         onClose={closePicker}
         title="Choose an NFT to burn"
-        footer="All NFT types pay the same pot. Burn the one you value least."
+        footer="All NFT types pay the same amount. Burn the one you value least."
         nfts={nfts}
         selectedId={selectedNft.id}
         onSelect={setSelectedNftId}

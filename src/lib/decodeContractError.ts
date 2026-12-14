@@ -48,7 +48,7 @@ const ERROR_MESSAGES: Record<string, (args: readonly unknown[]) => string> = {
   BatchMint__ArrayLengthMismatch: (args) =>
     `The reward whitelist changed while you were confirming (expected ${String(args[0] ?? '?')} entries, sent ${String(args[1] ?? '?')}). Reload and try again.`,
   BatchMint__RewardBelowMinimum: (args) =>
-    `The reward pot shrank below your minimum for token ${String(args[0] ?? '')} while the transaction was in flight. Reload to pick up the current pot and try again.`,
+    `The reward for token ${String(args[0] ?? '')} shrank below your minimum while the transaction was in flight. Reload to pick up the current rewards and try again.`,
   BatchMint__PaymentBudgetExhausted: (args) =>
     `Your payment budget ran out partway through the batch (at mint ${String(args[0] ?? '?')}, price ${String(args[1] ?? '?')}). Increase the budget or mint fewer.`,
   BatchMint__NudgeTokenNotWhitelisted: (args) =>
@@ -157,7 +157,7 @@ const ERROR_MESSAGES: Record<string, (args: readonly unknown[]) => string> = {
 
   // --- NFTBonfire (Forge tab) ---------------------------------------------
   NFTBonfire__PayoutBelowMinimum: () =>
-    'Someone burned before you and took the pot. Your burn was cancelled and your NFT was kept.',
+    'Someone burned before you and took the accrued Antimatter. Your burn was cancelled and your NFT was kept.',
   NFTBonfire__BurningDisabled: () => 'Burning is switched off right now. Your NFT was kept.',
 
   // --- shared --------------------------------------------------------------

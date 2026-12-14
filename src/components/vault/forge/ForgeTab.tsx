@@ -110,13 +110,13 @@ export default function ForgeTab({ rows: rowsOverride }: ForgeTabProps = {}) {
       key: 'bonfire',
       icon: <BonfireFlameIcon />,
       title: 'Burn NFTs for Antimatter',
-      tagline: 'Burn an NFT, take the Antimatter pot',
+      tagline: 'Burn an NFT, take the accrued Antimatter',
       metric: bonfire.loaded ? (
         <BonfirePotMetric clock={bonfire.clock} />
       ) : (
         <span className="text-muted-foreground">—</span>
       ),
-      metricLabel: 'Pot · Antimatter',
+      metricLabel: 'Accrued · Antimatter',
       pill: !bonfire.active ? (
         <ForgeStatusPill tone="neutral">Not live</ForgeStatusPill>
       ) : bonfire.blocker === 'disabled' ? (

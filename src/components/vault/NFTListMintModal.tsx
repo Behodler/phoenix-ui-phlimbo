@@ -43,7 +43,7 @@ export default function NFTListMintModal({ isOpen, onClose, nft, price, onMintSu
   // The batch minter this NFT routes through, named by its static config:
   //   - Liquid Sky Phoenix → BatchNFTMinter (USDS)
   //   - Reservoir Ratchet   → RatchetBatchNFTMinter (USDC)
-  //   - EYE ignition        → EyeBatchNFTMinter (USDC)
+  //   - EYE Ignition        → EyeBatchNFTMinter (USDC)
   //   - Smouldering Scarcity → ScxBatchNFTMinter (USDC)
   //   - Flax Wild Fire      → FlxBatchNFTMinter (USDC)
   // Each helper holds its own target NFT minter, payment token, and dispatcher
@@ -248,7 +248,7 @@ export default function NFTListMintModal({ isOpen, onClose, nft, price, onMintSu
             });
       } else {
         // V2 NFTMinter: single 2-arg mint(index, recipient) path shared by every NFT.
-        // Dispatcher-specific behaviour (burn / gather / balancer pool) is handled
+        // Dispatcher-specific behaviour (burn / gather / liquidity pool) is handled
         // server-side; no token-prefix branching, no extraData, no BPT preview.
         hash = await writeContractAsync({
           address: nftPrimary.NFTMinter as `0x${string}`,

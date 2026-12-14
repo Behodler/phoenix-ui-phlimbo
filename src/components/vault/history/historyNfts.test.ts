@@ -6,7 +6,7 @@ const imageOf = (name: string) => nftStaticConfig.find((n) => n.name === name)!.
 
 describe('historyNftFor', () => {
   it('maps mainnet dispatcher indices to the mint-page names and images', () => {
-    expect(historyNftFor(1)).toEqual({ name: 'EYE ignition', image: imageOf('EYE ignition') });
+    expect(historyNftFor(1)).toEqual({ name: 'EYE Ignition', image: imageOf('EYE Ignition') });
     expect(historyNftFor(2)).toEqual({ name: 'Smouldering Scarcity', image: imageOf('Smouldering Scarcity') });
     expect(historyNftFor(3)).toEqual({ name: 'Flax Wild Fire', image: imageOf('Flax Wild Fire') });
     expect(historyNftFor(4)).toEqual({ name: 'Liquid Sky Phoenix', image: imageOf('Liquid Sky Phoenix') });

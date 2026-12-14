@@ -10,7 +10,7 @@ import { nftStaticConfig } from '../../../data/nftMockData';
  * NFTMinterV2 (append-only; see phase-2-staging `DeployMocks.s.sol` and the
  * `mainnet-addresses.ts` history comments):
  *
- * 1 EYE ignition, 2 Smouldering Scarcity, 3 Flax Wild Fire (Uniboost),
+ * 1 EYE Ignition, 2 Smouldering Scarcity, 3 Flax Wild Fire (Uniboost),
  * 4 Liquid Sky Phoenix (UniPoolerV2), 5 Bitcoin Buildup (GatherWBTC, then
  * UsdcToWbtcAccumulator after the step-lock cutover — same index, paid in USDC),
  * 6 retired (bugged pooler, never reclaimable), 7 the ratchet.
@@ -19,7 +19,7 @@ import { nftStaticConfig } from '../../../data/nftMockData';
  * (config id 4 is Bitcoin Buildup, dispatcher index 4 is Liquid Sky Phoenix).
  */
 export const MAINNET_DISPATCHER_TO_CONFIG_ID: Readonly<Record<number, number>> = {
-  1: 1, // EYE ignition
+  1: 1, // EYE Ignition
   2: 3, // Smouldering Scarcity
   3: 5, // Flax Wild Fire
   4: 2, // Liquid Sky Phoenix

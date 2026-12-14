@@ -36,14 +36,14 @@ function bonfireState(overrides: Partial<ForgeBonfireState> = {}): ForgeBonfireS
   };
 }
 
-const BURN_EYE = 'Burn EYE ignition → receive 18.40 Antimatter';
+const BURN_EYE = 'Burn EYE Ignition → receive 18.40 Antimatter';
 
 describe('BonfireTool', () => {
   it('renders the explainer, pot panel, cap legend, picker and attested minimum', () => {
     render(<BonfireTool state={bonfireState()} />);
 
     expect(screen.getByText(/Antimatter builds up over time\. Burn any NFT to claim it all\./)).toBeInTheDocument();
-    expect(screen.getByText('In the pot now')).toBeInTheDocument();
+    expect(screen.getByText('Accrued now')).toBeInTheDocument();
     expect(screen.getByTestId('bonfire-pot')).toHaveTextContent('18.406200');
     expect(screen.getByText('+2.5 / day')).toBeInTheDocument();
     expect(screen.getByText('Cap 50 · anything over the cap is lost')).toBeInTheDocument();
@@ -57,9 +57,9 @@ describe('BonfireTool', () => {
     expect(screen.getByRole('button', { name: BURN_EYE })).toBeEnabled();
   });
 
-  it('shows "No cap on the pot." instead of the bar when maxPayout is unlimited', () => {
+  it('shows "No cap on the accrued Antimatter." instead of the bar when maxPayout is unlimited', () => {
     render(<BonfireTool state={bonfireState({ maxPayout: null, clock: frozenClock({ potInitial: 18.4062, ratePerDay: 2.5, maxPayout: Infinity }).clock })} />);
-    expect(screen.getByText('No cap on the pot.')).toBeInTheDocument();
+    expect(screen.getByText('No cap on the accrued Antimatter.')).toBeInTheDocument();
     expect(screen.queryByTestId('bonfire-cap-fill')).not.toBeInTheDocument();
   });
 
@@ -75,9 +75,9 @@ describe('BonfireTool', () => {
     const state = bonfireState();
     render(<BonfireTool state={state} />);
 
-    await user.click(screen.getByRole('button', { name: /EYE ignition #1, you hold 1/ }));
+    await user.click(screen.getByRole('button', { name: /EYE Ignition #1, you hold 1/ }));
     const dialog = screen.getByRole('dialog', { name: 'Choose an NFT to burn' });
-    expect(within(dialog).getByText('All NFT types pay the same pot. Burn the one you value least.')).toBeInTheDocument();
+    expect(within(dialog).getByText('All NFT types pay the same amount. Burn the one you value least.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: /Flax Wild Fire/ }));
     expect(state.setSelectedNftId).toHaveBeenCalledWith(5);
   });
@@ -92,7 +92,7 @@ describe('BonfireTool', () => {
         time.t = 86_400_000;
         vi.advanceTimersByTime(10);
       });
-      expect(screen.getByRole('button', { name: 'Burn EYE ignition → receive 20.90 Antimatter' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Burn EYE Ignition → receive 20.90 Antimatter' })).toBeInTheDocument();
       expect(screen.getByTestId('bonfire-pot')).toHaveTextContent('20.906200');
       // The signed minimum does not tick: it stays on the attested pot.
       expect(screen.getByText(/at least\s+18\.03 Antimatter\./)).toBeInTheDocument();
@@ -137,7 +137,7 @@ describe('BonfireTool', () => {
     ['disabled', 'Burning is switched off'],
     ['paused', 'Burning is paused'],
     ['no-nft', 'No NFT to burn'],
-    ['empty', 'The pot is empty'],
+    ['empty', 'Nothing has accrued yet'],
   ] as const)('blocker %s disables the button as "%s"', (blocker, label) => {
     render(<BonfireTool state={bonfireState({ blocker })} />);
     expect(screen.getByRole('button', { name: label })).toBeDisabled();

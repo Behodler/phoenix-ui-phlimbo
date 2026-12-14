@@ -52,7 +52,6 @@ export interface TabNavigationProps {
   tabs: readonly Tab[];
   activeTab: Tab;
   onTabChange: (tab: Tab) => void;
-  onTriggerFAQ?: (componentName: string) => void;
 }
 
 
@@ -119,9 +118,4 @@ export interface FAQProps {
   componentName?: string;
 }
 
-export interface FAQWrapperProps {
-  componentType: string;
-  children: React.ReactNode;
-  onTriggerFAQ: (componentName: string) => void;
-}
 

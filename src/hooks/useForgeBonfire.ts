@@ -204,7 +204,7 @@ export function useForgeBonfire(): ForgeBonfireState {
       addToast({
         type: 'success',
         title: 'NFT Burned',
-        description: paid ? `${paid} Antimatter has been sent to your wallet.` : 'The Antimatter pot has been sent to your wallet.',
+        description: paid ? `${paid} Antimatter has been sent to your wallet.` : 'The accrued Antimatter has been sent to your wallet.',
         duration: 30000,
         action: { label: 'View Transaction', onClick: () => window.open(explorerUrl(burnHash), '_blank') },
       });
