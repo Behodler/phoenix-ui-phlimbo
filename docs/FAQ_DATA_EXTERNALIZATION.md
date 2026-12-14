@@ -10,6 +10,29 @@ is live and authoritative. Local changes landed:
 - `package.json` — deploy sync now carries `--exclude "faq-data.json"`.
 - `src/assets/faq-data.json` — moved to `docs/faq-data.seed.json` (seed/reference only).
 
+## Seed vs live (story 112, 2026-12-14)
+
+`docs/faq-data.seed.json` is the **reviewed source of truth** for FAQ content. The live S3
+object is what users see, but edits are made to the seed first, reviewed in git, and only then
+published. If the live file and the seed ever disagree, reconcile them into the seed before the
+next publish (story 112 found live and seed had drifted in both directions).
+
+- The seed is guarded by `src/data/faqContent.test.ts`: shape, required tab keys, and banned
+  copy (Balancer, the word "pot", `pxUSD`/`PhUSD`, "Yield Funnel NFT", burn-to-claim phrasing).
+  Claiming yield needs no NFT; the only NFT burn is the voluntary Forge Bonfire.
+- Keys are the FAQ component names: `MintTab`, `YieldFunnelTab`, `MarketTab`, `StakeTab`, `NFTTab`,
+  `ForgeTab`, `StatsTab`, `SafetyTab`.
+
+**Publishing is manual and done by the human** (it is an AWS write; no story or CI job does it):
+
+1. Admin → FAQ Editor → load or paste the seed JSON → Publish; **or**
+2. `AWS_PROFILE=phoenix-admin aws s3 cp docs/faq-data.seed.json s3://phusd.behodler.io/faq-data.json --content-type application/json`,
+   then `aws cloudfront create-invalidation --distribution-id E1R43V3HMD4UVM --paths /faq-data.json`.
+3. Spot-check https://phoenixdefi.app (each tab's FAQ) after the invalidation completes.
+
+If a change is made in the Admin FAQ Editor directly, copy it back into the seed afterwards
+(`curl -s https://phoenixdefi.app/faq-data.json`) so the seed stays authoritative.
+
 The "Steps" section below is retained as the record of what was done. See
 [Future: No-Code Admin Editor](#future-no-code-admin-editor) for the next phase.
 
