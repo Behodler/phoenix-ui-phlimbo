@@ -2,6 +2,7 @@ import { ConnectButton } from '@rainbow-me/rainbowkit';
 import phoenixLogo from '../../assets/phUSD-nobackground.png';
 import WalletBalances from './WalletBalances';
 import PollingToggle from '../ui/PollingToggle';
+import WhatsNewPill from '../whatsNew/WhatsNewPill';
 
 export default function Header() {
   return (
@@ -26,7 +27,8 @@ export default function Header() {
             <div className="text-sm font-semibold text-pxusd-white">phUSD minter</div>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
+          <WhatsNewPill />
           <div className="flex flex-col items-end gap-1">
             <PollingToggle />
             <WalletBalances />

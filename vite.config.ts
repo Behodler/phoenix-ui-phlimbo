@@ -39,6 +39,12 @@ export default defineConfig({
         target: 'https://phoenixdefi.app',
         changeOrigin: true,
       },
+      // whats-new.json is uploaded to S3 by hand (no Lambda) and lives only
+      // there, for the same reason again; see docs/WHATS_NEW.md.
+      '/whats-new.json': {
+        target: 'https://phoenixdefi.app',
+        changeOrigin: true,
+      },
     },
   },
 })
