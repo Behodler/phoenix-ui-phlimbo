@@ -49,12 +49,12 @@ describe('StatsTab', () => {
     expect(screen.getByText(/63.9% protocol-owned/)).toBeInTheDocument();
   });
 
-  it('never calls phUSD a stablecoin and says it is not locked forever', () => {
+  it('never calls phUSD a stablecoin or mentions Balancer', () => {
     mockUseTvl.mockReturnValue({ tvl: doc([TODAY]), isLoading: false, isUnavailable: false });
     const { container } = render(<StatsTab />);
     expect(container.textContent).not.toMatch(/stablecoin/i);
     expect(container.textContent).not.toMatch(/balancer/i);
-    expect(container.textContent).toMatch(/not locked forever/);
+    expect(container.textContent).not.toMatch(/locked forever/i);
   });
 
   it('extends the category chart back to launch with DefiLlama points before the first snapshot', () => {

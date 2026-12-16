@@ -10,7 +10,6 @@ import {
   changePct,
   formatAmount,
   formatDay,
-  formatPrice,
   formatShare,
   formatSignedPct,
   formatSignedUsd,
@@ -393,22 +392,6 @@ export default function StatsTab() {
           </>
         )}
 
-        {latest && (
-          /* Method */
-          <div className="text-xs leading-relaxed text-muted-foreground">
-            <p>
-              USDC, USDe and DOLA are valued at $1. phUSD ({formatPrice(latest.prices.phUSD)}) and Antimatter (
-              {formatPrice(latest.prices.antimatter)}) are valued at their market price in their pools, not
-              at $1. Each dollar is
-              counted once: deposits, staked phUSD and pool liquidity are separate lines. Protocol-owned liquidity is
-              held by Phoenix contracts; it is not locked forever.
-            </p>
-            <p className="mt-1">
-              Last reading: {formatDay(latest.date)}, block {latest.block.toLocaleString('en-US')}. Readings are
-              taken once a week.
-            </p>
-          </div>
-        )}
       </div>
     </div>
   );
