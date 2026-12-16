@@ -91,10 +91,13 @@ export interface StackedPoint {
   early?: boolean;
 }
 
-/** Cumulative category values per day, bottom-up in TVL_CATEGORIES order. */
-export function stackDays(days: TvlDay[]): StackedPoint[] {
+/**
+ * Cumulative category values per day, bottom-up in TVL_CATEGORIES order. Categories in `hidden`
+ * count as 0, so the visible layers restack and the axis rescales to them.
+ */
+export function stackDays(days: TvlDay[], hidden?: ReadonlySet<TvlCategoryKey>): StackedPoint[] {
   return days.map((d) => {
-    const values = TVL_CATEGORIES.map((k) => Math.max(0, d.categories[k]?.usd ?? 0));
+    const values = TVL_CATEGORIES.map((k) => (hidden?.has(k) ? 0 : Math.max(0, d.categories[k]?.usd ?? 0)));
     let acc = 0;
     const tops = values.map((v) => (acc += v));
     return { date: d.date, values, tops, total: acc };
@@ -145,4 +148,52 @@ export function earlyPoints(points: { date: string; usd: number }[], before: str
       const v = Math.max(0, p.usd);
       return { date: p.date, values: TVL_CATEGORIES.map((_, i) => (i === 0 ? v : 0)), tops: TVL_CATEGORIES.map(() => v), total: v, early: true };
     });
+}
+
+/** History windows the visitor can pick, in days (null = everything). */
+export const TVL_RANGES = [
+  { value: '1M', label: '1M', days: 30 },
+  { value: '3M', label: '3M', days: 91 },
+  { value: '6M', label: '6M', days: 182 },
+  { value: 'ALL', label: 'All', days: null },
+] as const;
+export type TvlRange = (typeof TVL_RANGES)[number]['value'];
+
+/**
+ * First date (`YYYY-MM-DD`) inside `range`, counted back from `last`, or null for all time.
+ * Points dated on or after it are in range.
+ */
+export function rangeStart(range: TvlRange, last: string | undefined): string | null {
+  const days = TVL_RANGES.find((r) => r.value === range)?.days ?? null;
+  if (days === null || !last) return null;
+  const t = Date.parse(`${last}T00:00:00Z`);
+  if (!Number.isFinite(t)) return null;
+  return new Date(t - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Points dated on or after `start` (all of them when `start` is null). */
+export function inRange<T extends { date: string }>(points: T[], start: string | null): T[] {
+  return start === null ? points : points.filter((p) => p.date >= start);
+}
+
+/** `+$1,234` / `−$1,234`, with a true minus sign. */
+export function formatSignedUsd(n: number): string {
+  if (!Number.isFinite(n)) return '—';
+  const s = formatUsd(Math.abs(n));
+  return n > 0.5 ? `+${s}` : n < -0.5 ? `\u2212${s}` : s;
+}
+
+/** `+9.6%` / `−3.1%` from a fraction, or null when it is not meaningful. */
+export function formatSignedPct(p: number | null): string | null {
+  if (p === null || !Number.isFinite(p)) return null;
+  const s = `${(Math.abs(p) * 100).toFixed(1)}%`;
+  return p > 0.0005 ? `+${s}` : p < -0.0005 ? `\u2212${s}` : s;
+}
+
+/** Token amount in human units: `14,632` or `0.42` for small amounts. */
+export function formatAmount(n: number): string {
+  if (!Number.isFinite(n)) return '—';
+  return n !== 0 && Math.abs(n) < 10
+    ? n.toLocaleString('en-US', { maximumFractionDigits: 2 })
+    : Math.round(n).toLocaleString('en-US');
 }
