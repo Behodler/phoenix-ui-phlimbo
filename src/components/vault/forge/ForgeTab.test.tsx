@@ -256,8 +256,8 @@ describe('ForgeTab', () => {
     const bonfire = screen.getByRole('button', { name: BONFIRE });
     expect(harvest.compareDocumentPosition(bonfire) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(bonfire).toHaveAttribute('aria-expanded', 'false');
-    expect(within(bonfire).getByText('Burn an NFT, take the Antimatter pot')).toBeInTheDocument();
-    expect(within(bonfire).getByText('Pot · Antimatter')).toBeInTheDocument();
+    expect(within(bonfire).getByText('Burn an NFT, take the accrued Antimatter')).toBeInTheDocument();
+    expect(within(bonfire).getByText('Accrued · Antimatter')).toBeInTheDocument();
     expect(within(bonfire).getByText('Burning')).toBeInTheDocument();
     expect(within(bonfire).getByTestId('bonfire-flame-icon')).toBeInTheDocument();
     for (const metric of within(bonfire).getAllByTestId('bonfire-header-pot')) {
@@ -277,7 +277,7 @@ describe('ForgeTab', () => {
 
       expect(header()).toEqual(['18.40', '18.40']);
       expect(screen.getByTestId('bonfire-pot')).toHaveTextContent('18.406200');
-      expect(screen.getByRole('button', { name: 'Burn EYE ignition → receive 18.40 Antimatter' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Burn EYE Ignition → receive 18.40 Antimatter' })).toBeInTheDocument();
 
       // One day later (the 50 ms tick also advances the fake clock): 20.9062 → 20.90.
       act(() => {
@@ -286,7 +286,7 @@ describe('ForgeTab', () => {
       });
       expect(header()).toEqual(['20.90', '20.90']);
       expect(screen.getByTestId('bonfire-pot')).toHaveTextContent('20.906200');
-      expect(screen.getByRole('button', { name: 'Burn EYE ignition → receive 20.90 Antimatter' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Burn EYE Ignition → receive 20.90 Antimatter' })).toBeInTheDocument();
 
       // A fresh chain read re-anchors the shared pot: header and panel move together.
       act(() => bonfire.clock.sync({ potInitial: 0, ratePerDay: 2.5, maxPayout: 50 }));

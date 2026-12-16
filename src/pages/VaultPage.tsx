@@ -4,6 +4,7 @@ import { useAccount, useChainId, useReadContract, useWriteContract, useWaitForTr
 import type { Tab, TokenInfo } from '../types/vault';
 import { PATH_TO_TAB, TAB_TO_PATH, DEFAULT_PATH } from '../lib/tabRoutes';
 import { getVaultTabs } from '../lib/vaultTabs';
+import { getFaqKeyForTab } from '../lib/faqKeys';
 import { useToast } from '../components/ui/ToastProvider';
 import { useContractAddresses } from '../contexts/ContractAddressContext';
 import { NetworkType } from '../types/contracts';
@@ -215,9 +216,9 @@ export default function VaultPage() {
   const isSepolia = networkType === NetworkType.SEPOLIA;
   const tabs: readonly Tab[] = getVaultTabs({ isMounted, isMainnet, isLocal, isSepolia, hasAdminAccess });
 
-  // FAQ state - tracks which FAQ context to display
-  // Initialize to "MintTab" to match the default activeTab ("Mint")
-  const [faqComponent, setFaqComponent] = useState<string | undefined>("MintTab");
+  // FAQ group shown in the side panel. Derived from the active tab (never separate
+  // state), so it follows clicks, initial load, deep links and back/forward alike.
+  const faqComponent = getFaqKeyForTab(activeTab);
 
   // Set mounted state after initial render to prevent flickering
   useEffect(() => {
@@ -738,10 +739,6 @@ export default function VaultPage() {
               activeTab={activeTab}
               onTabChange={(tab) => {
                 setActiveTab(tab);
-                // Clear FAQ when switching to a tab that has no FAQ data
-                if (!["Mint", "Yield Funnel", "Market", "NFT", "Forge"].includes(tab)) {
-                  setFaqComponent(undefined);
-                }
                 // Sync URL with the active tab when it maps to a friendly
                 // path. Tabs without a friendly path fall back to "/".
                 // `replace: false` pushes a history entry so the browser
@@ -751,7 +748,6 @@ export default function VaultPage() {
                   navigate(targetPath, { replace: false });
                 }
               }}
-              onTriggerFAQ={setFaqComponent}
             />
 
             {/* Tab content */}

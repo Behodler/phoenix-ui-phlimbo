@@ -14,7 +14,7 @@ export const FORGE_HARVEST_MIN_OUT_BPS = 9500;
 /** `minPayout` on `NFTBonfire.burn` = block-attested `pendingPayout()` × 98%. */
 export const FORGE_BONFIRE_MIN_PAYOUT_BPS = 9800;
 /** Preferred NFT for the Bonfire picker when the wallet holds one (`nftStaticConfig` id). */
-export const FORGE_BONFIRE_DEFAULT_NFT_ID = 1; // EYE ignition
+export const FORGE_BONFIRE_DEFAULT_NFT_ID = 1; // EYE Ignition
 
 /** Keys of the Forge accordion rows. */
 export type ForgeToolKey = 'annihilate' | 'harvest' | 'bonfire';

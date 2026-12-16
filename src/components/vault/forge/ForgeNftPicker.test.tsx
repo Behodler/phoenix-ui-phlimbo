@@ -7,7 +7,7 @@ import ForgeNftPickerModal from './ForgeNftPickerModal';
 import type { ForgeNftOption } from './forgeFormat';
 
 const NFTS: ForgeNftOption[] = [
-  { id: 1, name: 'EYE ignition', image: 'eye.webp', held: 1 },
+  { id: 1, name: 'EYE Ignition', image: 'eye.webp', held: 1 },
   { id: 3, name: 'Smouldering Scarcity', image: 'scx.webp', held: 0 },
   { id: 6, name: 'Reservoir Ratchet', image: 'ratchet.webp', held: 2 },
 ];
@@ -55,7 +55,7 @@ describe('ForgeNftPickerModal', () => {
     expect(screen.getByText('×2')).toBeInTheDocument();
     expect(screen.getByText('×0')).toHaveClass('text-pxusd-pink-400');
     expect(screen.getByRole('button', { name: /Reservoir Ratchet/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /EYE ignition/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: /EYE Ignition/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('disables NFTs the wallet does not hold', async () => {
@@ -71,7 +71,7 @@ describe('ForgeNftPickerModal', () => {
   it('selecting a held NFT reports it and closes', async () => {
     const user = userEvent.setup();
     const props = renderModal();
-    await user.click(screen.getByRole('button', { name: /EYE ignition/ }));
+    await user.click(screen.getByRole('button', { name: /EYE Ignition/ }));
     expect(props.onSelect).toHaveBeenCalledWith(1);
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });

@@ -74,7 +74,7 @@ export const STAKER_WIRINGS: StakerWiring[] = [
   {
     id: 'lsp',
     name: 'Liquid Sky Phoenix',
-    sub: 'Balancer liquidity boost',
+    sub: 'Uniswap liquidity boost',
     image: sUsdsImg,
     kind: 'fixed',
     stakerAddressKey: 'NFTStaker',

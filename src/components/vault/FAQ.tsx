@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FAQProps, FAQData } from '../../types/vault';
 import { parseTextWithLinks } from '../../utils/urlParser';
+import { getFaqKeyLabel } from '../../lib/faqKeys';
 
 export default function FAQ({ componentName }: FAQProps) {
   // State for tracking which items are expanded
@@ -61,7 +62,7 @@ export default function FAQ({ componentName }: FAQProps) {
             Frequently Asked Questions
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Common questions about {componentName}
+            Common questions about {getFaqKeyLabel(componentName)}
           </p>
         </div>
 
