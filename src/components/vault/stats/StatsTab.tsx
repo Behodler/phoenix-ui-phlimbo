@@ -213,9 +213,8 @@ export default function StatsTab() {
             <div className="rounded-xl border border-border p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="text-xs uppercase tracking-wide text-muted-foreground">Total value locked</div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="tvl-shown-date">
-                  {shown === latest ? `Latest reading, ${formatDay(shown.date)}` : `Reading on ${formatDay(shown.date)}`}
-                  {shown !== latest && (
+                {shown !== latest && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="tvl-shown-date">
                     <button
                       type="button"
                       onClick={() => setPinned(null)}
@@ -223,8 +222,8 @@ export default function StatsTab() {
                     >
                       Back to latest
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
               <div className="mt-1 text-4xl font-bold tabular-nums text-foreground" data-testid="tvl-headline">
                 {formatUsd(shown.totals.headline)}

@@ -135,11 +135,11 @@ describe('StatsTab interactivity', () => {
     await user.keyboard('{ArrowLeft}');
     // From no pin, the first arrow pins the last day; the next steps back one day.
     await user.keyboard('{ArrowLeft}');
-    expect(screen.getByTestId('tvl-shown-date').textContent).toMatch(/Reading on 20 Nov 2026/);
     expect(screen.getByTestId('tvl-headline').textContent).toBe('$116,000');
     expect(screen.getByTestId('tvl-pin')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to latest' }));
     expect(screen.getByTestId('tvl-headline').textContent).toBe('$128,245');
+    expect(screen.queryByTestId('tvl-shown-date')).not.toBeInTheDocument();
   });
 
   it('hides and shows a category in the chart, always keeping one', async () => {
