@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeStep1, computeStep2, TOL_NUM, TOL_DEN } from './uniboostPoolMath';
+import { computeStep1, computeStep2, TOL_NUM, TOL_DEN, TOL_PCT_LABEL } from './uniboostPoolMath';
 
 const E = 10n ** 18n; // 1 token, 18 decimals
 // Mirror of the module's slippage haircut so these checks track the configured
@@ -74,5 +74,13 @@ describe('uniboostPoolMath.computeStep2', () => {
     const r = computeStep2(base)!;
     // Undiscounted expectedLP was 100E; minLP must sit at or below it.
     expect(r.minLP).toBeLessThanOrEqual(100n * E);
+  });
+});
+
+describe('uniboostPoolMath tolerance (story 115)', () => {
+  it('matches the uniboost:multipool script default of 50 bp', () => {
+    expect(TOL_NUM).toBe(9950n);
+    expect(TOL_DEN).toBe(10000n);
+    expect(TOL_PCT_LABEL).toBe('0.5%');
   });
 });

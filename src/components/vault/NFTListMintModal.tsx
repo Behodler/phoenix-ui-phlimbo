@@ -7,7 +7,7 @@ import {
   batchNftMinterMultiTokenAbi,
 } from '@behodler/phase2-wagmi-hooks';
 import type { NFTData } from '../../data/nftMockData';
-import { resolveNftPaymentToken } from '../../data/nftMockData';
+import { isBitcoinBuildupUsdc, resolveNftPaymentToken } from '../../data/nftMockData';
 import { LoadingSpinner } from '../ui/ActionButton';
 import { useContractAddresses } from '../../contexts/ContractAddressContext';
 import { useTokenAllowance, useTokenApproval } from '../../hooks/useContractInteractions';
@@ -46,6 +46,7 @@ export default function NFTListMintModal({ isOpen, onClose, nft, price, onMintSu
   //   - EYE Ignition        → EyeBatchNFTMinter (USDC)
   //   - Smouldering Scarcity → ScxBatchNFTMinter (USDC)
   //   - Flax Wild Fire      → FlxBatchNFTMinter (USDC)
+  //   - Bitcoin Buildup     → WbtcBatchNFTMinter (USDC, nudgeless)
   // Each helper holds its own target NFT minter, payment token, and dispatcher
   // index in contract state, so the UI just resolves the right address.
   const batchMinterAddress = nft?.batchMinterKey
@@ -55,16 +56,22 @@ export default function NFTListMintModal({ isOpen, onClose, nft, price, onMintSu
   // Runtime predicate: route through the batch minter when:
   //   1. The NFT's static config has `batchEnabled: true`.
   //   2. Its resolved batch-minter address is non-zero (graceful mainnet
-  //      fallback — RatchetBatchNFTMinter is still undeployed on mainnet).
+  //      fallback — a book entry stays zero until its deploy is broadcast and
+  //      the UI addresses are swapped).
+  //   3. Bitcoin Buildup only: index 5 is the USDC-paid UsdcToWbtcAccumulator.
+  //      WbtcBatchNFTMinter is USDC-paid, so it is never used while index 5 is
+  //      still the WBTC-paid GatherWBTC.
   // Lower-cased compare guards against any future capitalisation drift in the
   // address-server response.
   const useBatchFlow =
     !!nft?.batchEnabled &&
     !!batchMinterAddress &&
-    batchMinterAddress.toLowerCase() !== ZERO_ADDRESS;
+    batchMinterAddress.toLowerCase() !== ZERO_ADDRESS &&
+    (nft.batchMinterKey !== 'WbtcBatchNFTMinter' || isBitcoinBuildupUsdc(addresses));
 
   // Payment token for the batch flow is the NFT's own input token (USDS for
-  // Liquid Sky, USDC for Reservoir Ratchet), resolved from its tokenPrefix.
+  // Liquid Sky, USDC for the others — Bitcoin Buildup's `WBTC` prefix resolves
+  // to USDC once the accumulator is live), resolved from its tokenPrefix.
   // The same resolver drives the single-mint approve below.
   const paymentTokenKey = nft ? resolveNftPaymentToken(nft.tokenPrefix, addresses).addressKey : undefined;
   const batchPaymentToken = paymentTokenKey
@@ -82,7 +89,7 @@ export default function NFTListMintModal({ isOpen, onClose, nft, price, onMintSu
 
   // The shared `BatchNFTMinter` key now holds BatchNFTMinterMultiToken, whose
   // `batchMint` takes `uint256[] minRewards` instead of a scalar `minReward`.
-  // The four per-token helpers (Eye/Scx/Flx/Ratchet) are nudge-disabled and
+  // The per-token helpers (Eye/Scx/Flx/Ratchet/Wbtc) are nudge-disabled and
   // stay on the legacy single-token ABI, so the shape is chosen per NFT.
   const isMultiTokenMinter = nft?.batchMinterKey === 'BatchNFTMinter';
 

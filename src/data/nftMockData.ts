@@ -36,14 +36,15 @@ export interface NFTStaticConfig {
    * When true, the mint flow routes through a batch minter (slider 1..20 + textbox)
    * instead of the single-mint path. The specific batch minter is named by
    * `batchMinterKey`. Set on Liquid Sky Phoenix, Reservoir Ratchet, EYE Ignition,
-   * Smouldering Scarcity (SCX), and Flax Wild Fire.
+   * Smouldering Scarcity (SCX), Flax Wild Fire and Bitcoin Buildup.
    */
   batchEnabled?: boolean;
   /**
    * ContractAddresses key for the batch minter this NFT routes through when
    * `batchEnabled` is true. Liquid Sky Phoenix → `BatchNFTMinter`,
    * Reservoir Ratchet → `RatchetBatchNFTMinter`, EYE Ignition → `EyeBatchNFTMinter`,
-   * Smouldering Scarcity → `ScxBatchNFTMinter`, Flax Wild Fire → `FlxBatchNFTMinter`.
+   * Smouldering Scarcity → `ScxBatchNFTMinter`, Flax Wild Fire → `FlxBatchNFTMinter`,
+   * Bitcoin Buildup → `WbtcBatchNFTMinter` (nudgeless, paid in USDC; phStaging2:150).
    * Each batch minter holds its own target NFT minter, payment token, and
    * dispatcher index in contract state, so the UI only needs to pick the right
    * helper address here.
@@ -53,7 +54,8 @@ export interface NFTStaticConfig {
     | 'RatchetBatchNFTMinter'
     | 'EyeBatchNFTMinter'
     | 'ScxBatchNFTMinter'
-    | 'FlxBatchNFTMinter';
+    | 'FlxBatchNFTMinter'
+    | 'WbtcBatchNFTMinter';
   /**
    * When true, this NFT is not yet deployed on-chain (mock-only). Clicking "Mint"
    * surfaces a "coming soon" toast instead of opening the mint modal, and the NFT
@@ -110,7 +112,8 @@ export interface NFTData {
     | 'RatchetBatchNFTMinter'
     | 'EyeBatchNFTMinter'
     | 'ScxBatchNFTMinter'
-    | 'FlxBatchNFTMinter';
+    | 'FlxBatchNFTMinter'
+    | 'WbtcBatchNFTMinter';
   /** Mirrors `NFTStaticConfig.comingSoon`. When true, mint shows a "coming soon" toast. */
   comingSoon?: boolean;
   /** Purely cosmetic. When true, the selector renders a small "NEW" badge. Never reaches a contract call. */
@@ -170,6 +173,11 @@ export const nftStaticConfig: NFTStaticConfig[] = [
     tokenPrefix: "WBTC",
     tokenDisplayName: "WBTC",
     decimals: 8,
+    // Nudgeless BatchNFTMinter on the USDC-paid index 5 (phStaging2:150). The
+    // modal only batches while the accumulator is live (USDC payment) and the
+    // WbtcBatchNFTMinter book entry is non-zero; otherwise single mint.
+    batchEnabled: true,
+    batchMinterKey: "WbtcBatchNFTMinter",
   },
   {
     id: 5,

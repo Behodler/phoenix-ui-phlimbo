@@ -42,6 +42,15 @@ export interface UseUniboostAutofillResult {
    * to `address(this)`.
    */
   lpOwned: bigint | undefined;
+  /**
+   * Raw prime-token balance retained on the dispatcher — the funds waiting to be
+   * pooled by the next `uniboost:multipool` run. undefined until loaded.
+   */
+  primeBal: bigint | undefined;
+  /** The dispatcher's prime token (USDC on every live Uniboost). undefined until loaded. */
+  primeToken: `0x${string}` | undefined;
+  /** The prime token's ERC20 symbol, for labels. undefined until loaded. */
+  primeSymbol: string | undefined;
   /** Refetch the balance/quote/reserve reads (e.g. after a fresh NFT mint). */
   refetch: () => void;
 }
@@ -53,8 +62,9 @@ const asBig = (v: unknown): bigint | undefined => (typeof v === 'bigint' ? v : u
 
 // Reads a Uniboost dispatcher's config, prime balance, UniV2 quotes and target
 // pool reserves, then derives {amountIn, minPairOut, minTargetOut, minLP} such
-// that MultiPooler.pool() can execute without exposing the deposit to an MEV
-// sandwich. `amountIn` defaults to the dispatcher's full prime balance — the
+// that Uniboost.pool() can execute without exposing the deposit to an MEV
+// sandwich. Story 115: these are a read-only preview of the floors the
+// phStaging2 `uniboost:multipool:*` script will send (it quotes them itself). `amountIn` defaults to the dispatcher's full prime balance — the
 // donation is already carved out at dispatch time, so no set-aside is needed
 // (contrast BalancerPoolerV2's batchDonationSize scaling).
 export function useUniboostAutofill(
@@ -165,6 +175,13 @@ export function useUniboostAutofill(
     functionName: 'decimals',
     query: { enabled: enabled && !!targetToken },
   });
+  const primeSymbolRead = useReadContract({
+    address: primeToken,
+    abi: erc20Abi,
+    functionName: 'symbol',
+    query: { enabled: enabled && !!primeToken },
+  });
+  const primeSymbol = typeof primeSymbolRead.data === 'string' ? primeSymbolRead.data : undefined;
   const primeDecimals = typeof primeDecimalsRead.data === 'number' ? primeDecimalsRead.data : undefined;
   const pairDecimals = typeof pairDecimalsRead.data === 'number' ? pairDecimalsRead.data : undefined;
   const targetDecimals = typeof targetDecimalsRead.data === 'number' ? targetDecimalsRead.data : undefined;
@@ -292,5 +309,5 @@ export function useUniboostAutofill(
     totalSupplyRead.refetch();
   };
 
-  return { suggestion, decimals, lpOwned, refetch };
+  return { suggestion, decimals, lpOwned, primeBal, primeToken, primeSymbol, refetch };
 }

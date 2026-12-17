@@ -64,3 +64,24 @@ describe('resolveNftStaticConfig', () => {
     expect(resolveNftStaticConfig(bitcoinBuildup, { UsdcToWbtcAccumulator: ZERO })).toEqual(bitcoinBuildup);
   });
 });
+
+describe('Bitcoin Buildup batch mint config (story 115)', () => {
+  it('routes Bitcoin Buildup through the nudgeless WbtcBatchNFTMinter', () => {
+    expect(bitcoinBuildup.batchEnabled).toBe(true);
+    expect(bitcoinBuildup.batchMinterKey).toBe('WbtcBatchNFTMinter');
+  });
+
+  it('keeps the batch fields through resolveNftStaticConfig, with USDC once live', () => {
+    const resolved = resolveNftStaticConfig(bitcoinBuildup, { UsdcToWbtcAccumulator: ACCUMULATOR });
+    expect(resolved.batchEnabled).toBe(true);
+    expect(resolved.batchMinterKey).toBe('WbtcBatchNFTMinter');
+    expect(resolved.tokenDisplayName).toBe('USDC');
+    expect(resolved.decimals).toBe(6);
+  });
+
+  it('gives every mintable NFT its own distinct batch minter key', () => {
+    const keys = nftStaticConfig.filter((c) => c.batchEnabled).map((c) => c.batchMinterKey);
+    expect(keys.every(Boolean)).toBe(true);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
