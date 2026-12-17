@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changePct, formatDay, gridValues, formatPrice, formatShare, formatUsd, niceMax, stackDays } from './tvlFormat';
+import { changePct, formatDay, formatSignedPct, formatSignedUsd, inRange, rangeStart, gridValues, formatPrice, formatShare, formatUsd, niceMax, stackDays } from './tvlFormat';
 import { day } from './tvlTestDays';
 
 describe('tvlFormat', () => {
@@ -60,5 +60,27 @@ describe('earlyPoints', () => {
     expect(pts[0].values).toEqual([30000, 0, 0, 0, 0]);
     expect(pts[0].tops).toEqual([30000, 30000, 30000, 30000, 30000]);
     expect(pts[0].early).toBe(true);
+  });
+
+  it('works out a history window and filters to it', () => {
+    expect(rangeStart('ALL', '2026-12-08')).toBeNull();
+    expect(rangeStart('1M', '2026-12-08')).toBe('2026-11-08');
+    const pts = [{ date: '2026-11-01' }, { date: '2026-11-08' }, { date: '2026-12-08' }];
+    expect(inRange(pts, '2026-11-08').map((p) => p.date)).toEqual(['2026-11-08', '2026-12-08']);
+    expect(inRange(pts, null)).toHaveLength(3);
+  });
+
+  it('formats signed changes with a true minus sign', () => {
+    expect(formatSignedUsd(1234.4)).toBe('+$1,234');
+    expect(formatSignedUsd(-1234.4)).toBe('\u2212$1,234');
+    expect(formatSignedPct(0.0963)).toBe('+9.6%');
+    expect(formatSignedPct(-0.031)).toBe('\u22123.1%');
+    expect(formatSignedPct(null)).toBeNull();
+  });
+
+  it('leaves hidden categories out of the stack', () => {
+    const [p] = stackDays([day('2026-11-30', [10, 20, 30, 40, 50])], new Set(['stableStaker', 'tokenPol'] as const));
+    expect(p.values).toEqual([10, 0, 30, 40, 0]);
+    expect(p.total).toBe(80);
   });
 });

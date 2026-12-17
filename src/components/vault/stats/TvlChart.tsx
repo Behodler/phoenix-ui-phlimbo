@@ -1,17 +1,27 @@
 import { useMemo, useState } from 'react';
-import type { MouseEvent } from 'react';
-import type { TvlDay } from '../../../hooks/useTvl';
+import type { KeyboardEvent, PointerEvent } from 'react';
+import type { TvlCategoryKey, TvlDay } from '../../../hooks/useTvl';
 import { TVL_CATEGORIES } from '../../../hooks/useTvl';
 import { H, PAD, PLOT_H, dayTs, timeTicks, useChartWidth } from './chartKit';
 import { CATEGORY_META, earlyPoints, formatDay, formatDayShort, formatUsd, gridValues as gridFor, niceMax, stackDays } from './tvlFormat';
 
-type Props =
-  | { mode: 'categories'; days: TvlDay[]; earlier?: { date: string; usd: number }[] }
-  | { mode: 'line'; points: { date: string; usd: number }[]; label: string };
+interface Selection {
+  /** Date the visitor has pinned (clicked, tapped or picked with the arrow keys). */
+  selected?: string | null;
+  /** Called with the date of a full-breakdown point the visitor pins. */
+  onSelect?: (date: string) => void;
+}
+
+type Props = Selection &
+  (
+    | { mode: 'categories'; days: TvlDay[]; earlier?: { date: string; usd: number }[]; hidden?: ReadonlySet<TvlCategoryKey> }
+    | { mode: 'line'; points: { date: string; usd: number }[]; label: string }
+  );
 
 /**
- * Hand-rolled SVG chart: a stacked area of the five TVL categories, or a single line (the
- * DefiLlama-comparable series). Hover shows the values for the nearest day.
+ * Hand-rolled SVG chart: a stacked area of the TVL categories, or a single line (the
+ * DefiLlama-comparable series). Hover (or drag a finger) to read the nearest day; click or tap
+ * to pin it, and the arrow keys move the pin. Hidden categories are left out of the stack.
  */
 export default function TvlChart(props: Props) {
   const [hover, setHover] = useState<number | null>(null);
@@ -23,7 +33,11 @@ export default function TvlChart(props: Props) {
     // In category mode, DefiLlama's earlier series extends the chart back to launch.
     const stacked =
       props.mode === 'categories'
-        ? [...(props.days[0] ? earlyPoints(props.earlier ?? [], props.days[0].date) : []), ...stackDays(props.days)]
+        ? [
+            // DefiLlama's early series is deposits only, drawn in the minting layer, so it hides with it.
+            ...(props.days[0] && !props.hidden?.has('minting') ? earlyPoints(props.earlier ?? [], props.days[0].date) : []),
+            ...stackDays(props.days, props.hidden),
+          ]
         : null;
     const dates = stacked ? stacked.map((s) => s.date) : props.mode === 'line' ? props.points.map((p) => p.date) : [];
     const firstFull = stacked?.find((s) => !s.early)?.date ?? null;
@@ -44,8 +58,10 @@ export default function TvlChart(props: Props) {
   const gridValues = gridFor(yMax);
   const xTicks = timeTicks(dates[0], dates[dates.length - 1], Math.max(2, Math.floor(PLOT_W / 80)));
 
+  const visible = (key: TvlCategoryKey) => !(props.mode === 'categories' && props.hidden?.has(key));
   const areas = stacked
-    ? TVL_CATEGORIES.map((key, ci) => {
+    ? TVL_CATEGORIES.flatMap((key, ci) => {
+        if (!visible(key)) return [];
         const top = stacked.map((s) => `${x(s.date)},${y(s.tops[ci])}`);
         // Upper layers have no data before the full breakdown starts, so their edge line only
         // starts there; otherwise every layer's line would be drawn over the deposits area.
@@ -55,20 +71,39 @@ export default function TvlChart(props: Props) {
           .slice()
           .reverse()
           .map((s) => `${x(s.date)},${y(ci === 0 ? 0 : s.tops[ci - 1])}`);
-        return { key, d: `M${top.join('L')}L${bottom.join('L')}Z`, line };
+        return [{ key, d: `M${top.join('L')}L${bottom.join('L')}Z`, line }];
       })
     : [];
   const linePath = !stacked ? `M${dates.map((d, i) => `${x(d)},${y(totals[i])}`).join('L')}` : '';
 
-  const onMove = (e: MouseEvent<SVGSVGElement>) => {
+  const nearest = (e: PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * W;
     let best = 0;
     for (let i = 1; i < dates.length; i++) {
       if (Math.abs(x(dates[i]) - px) < Math.abs(x(dates[best]) - px)) best = i;
     }
-    setHover(best);
+    return best;
   };
+  // Only full-breakdown days can be pinned: an early (DefiLlama-only) point has no breakdown to show.
+  const pinnable = (i: number) => !stacked?.[i]?.early;
+  const onDown = (e: PointerEvent<SVGSVGElement>) => {
+    const i = nearest(e);
+    setHover(i);
+    if (props.onSelect && pinnable(i)) props.onSelect(dates[i]);
+  };
+  const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (!props.onSelect || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const cur = props.selected ? dates.indexOf(props.selected) : -1;
+    let i = cur < 0 ? dates.length - 1 : cur + (e.key === 'ArrowLeft' ? -1 : 1);
+    i = Math.max(0, Math.min(dates.length - 1, i));
+    if (!pinnable(i)) return;
+    setHover(i);
+    props.onSelect(dates[i]);
+  };
+  const pinIdx = props.selected ? dates.indexOf(props.selected) : -1;
+  const someHidden = props.mode === 'categories' && (props.hidden?.size ?? 0) > 0;
 
   const h = hover !== null && hover < dates.length ? hover : null;
   const tipLeftPct = h !== null ? (x(dates[h]) / W) * 100 : 0;
@@ -80,8 +115,13 @@ export default function TvlChart(props: Props) {
         className="w-full h-auto select-none"
         role="img"
         aria-label={props.mode === 'categories' ? 'Total value locked by category, daily' : props.label}
-        onMouseMove={onMove}
-        onMouseLeave={() => setHover(null)}
+        style={{ touchAction: 'pan-y' }}
+        tabIndex={props.onSelect ? 0 : undefined}
+        onPointerMove={(e) => setHover(nearest(e))}
+        onPointerDown={onDown}
+        onPointerLeave={() => setHover(null)}
+        onKeyDown={onKey}
+        onBlur={() => setHover(null)}
       >
         {gridValues.map((v) => (
           <g key={v}>
@@ -126,6 +166,20 @@ export default function TvlChart(props: Props) {
           </g>
         )}
         {linePath && <path d={linePath} fill="none" stroke="var(--pxusd-teal-300)" strokeWidth={2} />}
+        {pinIdx >= 0 && (
+          <g data-testid="tvl-pin">
+            <line
+              x1={x(dates[pinIdx])}
+              x2={x(dates[pinIdx])}
+              y1={PAD.top}
+              y2={PAD.top + PLOT_H}
+              stroke="var(--pxusd-orange-400)"
+              strokeOpacity={0.9}
+              strokeWidth={1.5}
+            />
+            <circle cx={x(dates[pinIdx])} cy={y(totals[pinIdx])} r={4} fill="var(--pxusd-orange-400)" />
+          </g>
+        )}
         {h !== null && (
           <line
             x1={x(dates[h])}
@@ -157,7 +211,7 @@ export default function TvlChart(props: Props) {
             </div>
           ) : stacked ? (
             <>
-              {TVL_CATEGORIES.map((k, ci) => (
+              {TVL_CATEGORIES.map((k, ci) => visible(k) && (
                 <div key={k} className="flex items-center justify-between gap-3 text-muted-foreground">
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
                     <span className="inline-block h-2 w-2 rounded-sm" style={{ background: CATEGORY_META[k].color }} />
@@ -167,9 +221,12 @@ export default function TvlChart(props: Props) {
                 </div>
               ))}
               <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold text-foreground">
-                <span>Total</span>
+                <span>{someHidden ? 'Total shown' : 'Total'}</span>
                 <span className="tabular-nums">{formatUsd(stacked[h].total)}</span>
               </div>
+              {props.onSelect && h !== pinIdx && (
+                <div className="mt-1 text-[11px] text-muted-foreground">Click or tap to see this day in full</div>
+              )}
             </>
           ) : (
             <div className="flex justify-between gap-3 text-muted-foreground">

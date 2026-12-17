@@ -49,12 +49,12 @@ describe('StatsTab', () => {
     expect(screen.getByText(/63.9% protocol-owned/)).toBeInTheDocument();
   });
 
-  it('never calls phUSD a stablecoin and says it is not locked forever', () => {
+  it('never calls phUSD a stablecoin or mentions Balancer', () => {
     mockUseTvl.mockReturnValue({ tvl: doc([TODAY]), isLoading: false, isUnavailable: false });
     const { container } = render(<StatsTab />);
     expect(container.textContent).not.toMatch(/stablecoin/i);
     expect(container.textContent).not.toMatch(/balancer/i);
-    expect(container.textContent).toMatch(/not locked forever/);
+    expect(container.textContent).not.toMatch(/locked forever/i);
   });
 
   it('extends the category chart back to launch with DefiLlama points before the first snapshot', () => {
@@ -104,6 +104,92 @@ describe('StatsTab', () => {
     expect(screen.getByRole('img', { name: /by category/ })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'DefiLlama view' }));
     expect(screen.getByRole('img', { name: 'DefiLlama TVL' })).toBeInTheDocument();
+  });
+});
+
+describe('StatsTab interactivity', () => {
+  const EARLY = day('2026-06-01', [20000, 5000, 8000, 40000, 1000]);
+  const MID = day('2026-11-20', [30000, 9000, 14000, 60000, 3000]);
+  MID.categories.minting.tokens = { USDC: 14000, DOLA: 12000, USDe: 4000 };
+
+  beforeEach(() => {
+    mockUseTvl.mockReset();
+    mockUseTvl.mockReturnValue({ tvl: doc([EARLY, MID, TODAY]), isLoading: false, isUnavailable: false });
+  });
+
+  it('shows the change over the chosen range and narrows it with the range buttons', async () => {
+    const user = userEvent.setup();
+    render(<StatsTab />);
+    // All time: baseline is 1 Jun ($74,000 -> $128,245).
+    expect(screen.getByTestId('tvl-change').textContent).toMatch(/^\+\$54,245 \(\+73\.3%\) since 1 Jun 2026$/);
+    await user.click(screen.getByRole('tab', { name: '1M' }));
+    // 1M: baseline is 20 Nov ($116,000).
+    expect(screen.getByTestId('tvl-change').textContent).toMatch(/since 20 Nov 2026/);
+  });
+
+  it('pins a day from the chart, shows it in the headline, and returns to the latest', async () => {
+    const user = userEvent.setup();
+    render(<StatsTab />);
+    const chart = screen.getByRole('img', { name: /by category/ });
+    chart.focus();
+    await user.keyboard('{ArrowLeft}');
+    // From no pin, the first arrow pins the last day; the next steps back one day.
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByTestId('tvl-headline').textContent).toBe('$116,000');
+    expect(screen.getByTestId('tvl-pin')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to latest' }));
+    expect(screen.getByTestId('tvl-headline').textContent).toBe('$128,245');
+    expect(screen.queryByTestId('tvl-shown-date')).not.toBeInTheDocument();
+  });
+
+  it('hides and shows a category in the chart, always keeping one', async () => {
+    const user = userEvent.setup();
+    render(<StatsTab />);
+    const group = screen.getByRole('group', { name: /show or hide/i });
+    const buttons = Array.from(group.querySelectorAll('button'));
+    await user.click(buttons[3]);
+    expect(buttons[3]).toHaveAttribute('aria-pressed', 'false');
+    for (const b of buttons.slice(0, 4)) if (b.getAttribute('aria-pressed') === 'true') await user.click(b);
+    // The last visible one cannot be switched off.
+    await user.click(buttons[4]);
+    expect(buttons[4]).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens a category row to show its token-by-token detail', async () => {
+    const user = userEvent.setup();
+    TODAY.categories.minting.tokens = { USDC: 14632.21, DOLA: 14658.23, USDe: 3941.28 };
+    render(<StatsTab />);
+    const row = screen.getByRole('button', { name: /Minting deposits/, expanded: false });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    await user.click(row);
+    const detail = screen.getByTestId('tvl-detail-minting');
+    expect(detail.textContent).toMatch(/USDC14,632/);
+    expect(detail.textContent).toMatch(/DOLA14,658/);
+    await user.click(screen.getByRole('button', { name: /Liquidity pools/, expanded: false }));
+    expect(screen.getByTestId('tvl-detail-phoenixPools').textContent).toMatch(/phUSD\/sUSDS/);
+    delete TODAY.categories.minting.tokens;
+  });
+});
+
+describe('StatsTab admin-only notes', () => {
+  beforeEach(() => {
+    mockUseTvl.mockReset();
+    mockUseTvl.mockReturnValue({ tvl: doc([TODAY]), isLoading: false, isUnavailable: false });
+  });
+
+  it('hides the reading date and method notes from visitors', () => {
+    const { container } = render(<StatsTab />);
+    expect(container.textContent).not.toMatch(/Latest reading/);
+    expect(container.textContent).not.toMatch(/Last reading/);
+    expect(container.textContent).not.toMatch(/locked forever/);
+  });
+
+  it('shows them to admins', () => {
+    const { container } = render(<StatsTab hasAdminAccess />);
+    expect(screen.getByTestId('tvl-shown-date').textContent).toMatch(/Latest reading, 30 Nov 2026/);
+    expect(container.textContent).toMatch(/Last reading: 30 Nov 2026/);
+    expect(container.textContent).toMatch(/not locked forever/);
+    expect(container.textContent).not.toMatch(/stablecoin/i);
   });
 });
 
