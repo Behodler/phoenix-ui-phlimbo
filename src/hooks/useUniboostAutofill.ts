@@ -64,9 +64,10 @@ const asBig = (v: unknown): bigint | undefined => (typeof v === 'bigint' ? v : u
 // pool reserves, then derives {amountIn, minPairOut, minTargetOut, minLP} such
 // that Uniboost.pool() can execute without exposing the deposit to an MEV
 // sandwich. Story 115: these are a read-only preview of the floors the
-// phStaging2 `uniboost:multipool:*` script will send (it quotes them itself). `amountIn` defaults to the dispatcher's full prime balance — the
-// donation is already carved out at dispatch time, so no set-aside is needed
-// (contrast BalancerPoolerV2's batchDonationSize scaling).
+// phStaging2 `uniboost:multipool:*` script will send (it quotes them itself).
+// `amountIn` defaults to the dispatcher's full prime balance — the donation
+// is already carved out at dispatch time, so no set-aside is needed (contrast
+// BalancerPoolerV2's batchDonationSize scaling).
 export function useUniboostAutofill(
   dispatcher: `0x${string}` | undefined,
 ): UseUniboostAutofillResult {
