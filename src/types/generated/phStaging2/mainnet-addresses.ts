@@ -1,4 +1,4 @@
-// Copied from phStaging2 server/deployments/mainnet-addresses.ts @ 9e6f584ba15426882ec23a18ff6347a8a1cd6614 (story 150; pre-151-broadcast: MultiPoolerV2/WbtcBatchNFTMinter zero — the mainnet swap to 151's values is manual at cutover). Do not edit locally; re-sync by re-copying.
+// Copied from phStaging2 server/deployments/mainnet-addresses.ts @ 009578bd8f8f8013d11ba86d0e279ab5cb3f4527 (story 151, post-broadcast: MultiPoolerV2/WbtcBatchNFTMinter live). Do not edit locally; re-sync by re-copying.
 // Generated from mainnet.json on 2026-01-29
 // Updated 2026-03-20 for NFT infrastructure redeployment (WBTC address fix)
 // Chain ID: 1 (mainnet)
@@ -68,6 +68,7 @@
 // Updated 2026-12-17: MultiPoolerV2 and WbtcBatchNFTMinter added as ZERO placeholders (story 150, btc-batch-multipool)
 // so the key-set matches ContractAddresses; the phStaging2:151 cutover deploys them and its patcher fills them.
 // UniswapV3QuoterV2 added with the real Uniswap V3 QuoterV2 (0x61fF...B21e, same as WbtcAccumulatorBuy.s.sol).
+// Updated 2026-12-17: btc-batch-multipool cutover (story 151) — MultiPoolerV2 and WbtcBatchNFTMinter FILLED from progress.btc-batch-multipool.1.json; MultiPooler (old, retired: pooler 0, revoked on every Uniboost) kept.
 import type { ContractAddresses } from './addresses';
 
 
@@ -175,7 +176,7 @@ export const mainnetAddresses: ContractAddresses = {
   FlxBatchNFTMinter: "0x4695fd1067fb402dcd4551d5c87b84021bed0629",
   // Story 150: nudgeless BatchNFTMinter for Bitcoin Buildup (NFTMinter index 5, UsdcToWbtcAccumulator; paid in
   // USDC, named after the NFT's WBTC prefix for UI symmetry). ZERO placeholder until phStaging2:151's patcher.
-  WbtcBatchNFTMinter: "0x0000000000000000000000000000000000000000",
+  WbtcBatchNFTMinter: "0xcDdE25828028D0DDa1af7Ab2A9b29f9c5379C8C0",
   // Story 103 (Balancexit Stage 2): the UniPoolerV2 index-4 cutover. `UniPooler` is the live
   // index-4 dispatcher and `PhusdSusdsPair` the phUSD/sUSDS UniV2 pair it zaps into, both
   // patched from progress.unipooler-cutover.1.json by patch-mainnet-addresses-unipooler-cutover.js.
@@ -211,7 +212,7 @@ export const mainnetAddresses: ContractAddresses = {
   // accumulator's USDC -> WBTC buy in one tx. ZERO placeholder until the human broadcasts phStaging2:151,
   // whose patcher fills it (and retires MultiPooler above, which keeps its key). uniboost:multipool:*
   // refuses to run while this is zero.
-  MultiPoolerV2: "0x0000000000000000000000000000000000000000",
+  MultiPoolerV2: "0x6a9E95F8ceA268584a3571BAA98241323DE38fbE",
   // View contracts
   // Story 078: ViewRouter is now the ONLY view-related key. Every page is resolved with
   // `ViewRouter.pages(keccak256("<page>"))` — "deposit", "mint", … — not from this file.
