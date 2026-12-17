@@ -171,6 +171,28 @@ describe('StatsTab interactivity', () => {
   });
 });
 
+describe('StatsTab admin-only notes', () => {
+  beforeEach(() => {
+    mockUseTvl.mockReset();
+    mockUseTvl.mockReturnValue({ tvl: doc([TODAY]), isLoading: false, isUnavailable: false });
+  });
+
+  it('hides the reading date and method notes from visitors', () => {
+    const { container } = render(<StatsTab />);
+    expect(container.textContent).not.toMatch(/Latest reading/);
+    expect(container.textContent).not.toMatch(/Last reading/);
+    expect(container.textContent).not.toMatch(/locked forever/);
+  });
+
+  it('shows them to admins', () => {
+    const { container } = render(<StatsTab hasAdminAccess />);
+    expect(screen.getByTestId('tvl-shown-date').textContent).toMatch(/Latest reading, 30 Nov 2026/);
+    expect(container.textContent).toMatch(/Last reading: 30 Nov 2026/);
+    expect(container.textContent).toMatch(/not locked forever/);
+    expect(container.textContent).not.toMatch(/stablecoin/i);
+  });
+});
+
 describe('parseTvl', () => {
   it('rejects another schema version', () => {
     expect(parseTvl({ version: 2, days: [] })).toBeNull();

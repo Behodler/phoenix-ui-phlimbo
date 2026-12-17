@@ -10,6 +10,7 @@ import {
   changePct,
   formatAmount,
   formatDay,
+  formatPrice,
   formatShare,
   formatSignedPct,
   formatSignedUsd,
@@ -139,7 +140,12 @@ function ownedNote(key: TvlCategoryKey, day: TvlDay): string | null {
  * phusd-tvl-snapshot Lambda (lambda-tvl/README.md has the counting rules). The UI does no
  * chain reads here, so the numbers are the same on every network and without a wallet.
  */
-export default function StatsTab() {
+interface StatsTabProps {
+  /** Owner of PhlimboV3 or an allowlisted admin (`VaultPage.hasAdminAccess`): sees the reading date and method notes. */
+  hasAdminAccess?: boolean;
+}
+
+export default function StatsTab({ hasAdminAccess = false }: StatsTabProps) {
   const { tvl, isLoading, isUnavailable } = useTvl();
   const days = useMemo(() => tvl?.days ?? [], [tvl]);
   const latest = days.length ? days[days.length - 1] : null;
@@ -213,15 +219,19 @@ export default function StatsTab() {
             <div className="rounded-xl border border-border p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="text-xs uppercase tracking-wide text-muted-foreground">Total value locked</div>
-                {shown !== latest && (
+                {(hasAdminAccess || shown !== latest) && (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="tvl-shown-date">
-                    <button
-                      type="button"
-                      onClick={() => setPinned(null)}
-                      className="rounded border border-border px-2 py-0.5 text-foreground hover:bg-white/[0.06]"
-                    >
-                      Back to latest
-                    </button>
+                    {hasAdminAccess &&
+                      (shown === latest ? `Latest reading, ${formatDay(shown.date)}` : `Reading on ${formatDay(shown.date)}`)}
+                    {shown !== latest && (
+                      <button
+                        type="button"
+                        onClick={() => setPinned(null)}
+                        className="rounded border border-border px-2 py-0.5 text-foreground hover:bg-white/[0.06]"
+                      >
+                        Back to latest
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -391,6 +401,22 @@ export default function StatsTab() {
           </>
         )}
 
+        {latest && hasAdminAccess && (
+          /* Method (admins only) */
+          <div className="text-xs leading-relaxed text-muted-foreground">
+            <p>
+              USDC, USDe and DOLA are valued at $1. phUSD ({formatPrice(latest.prices.phUSD)}) and Antimatter (
+              {formatPrice(latest.prices.antimatter)}) are valued at their market price in their pools, not
+              at $1. Each dollar is
+              counted once: deposits, staked phUSD and pool liquidity are separate lines. Protocol-owned liquidity is
+              held by Phoenix contracts; it is not locked forever.
+            </p>
+            <p className="mt-1">
+              Last reading: {formatDay(latest.date)}, block {latest.block.toLocaleString('en-US')}. Readings are
+              taken once a week.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

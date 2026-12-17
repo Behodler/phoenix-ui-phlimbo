@@ -799,7 +799,7 @@ export default function VaultPage() {
               </ErrorBoundary>
             ) : activeTab === "Stats" ? (
               <ErrorBoundary>
-                <StatsTab />
+                <StatsTab hasAdminAccess={hasAdminAccess} />
               </ErrorBoundary>
             ) : null}
           </div>
