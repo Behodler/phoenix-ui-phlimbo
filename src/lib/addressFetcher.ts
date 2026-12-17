@@ -109,6 +109,9 @@ export async function fetchLocalAddresses(): Promise<ContractAddresses> {
       NudgeDiscountLockableBatchMinter: data.NudgeDiscountLockableBatchMinter || '0x0000000000000000000000000000000000000000',
       StepLockGate: data.StepLockGate || '0x0000000000000000000000000000000000000000',
       UsdcToWbtcAccumulator: data.UsdcToWbtcAccumulator || '0x0000000000000000000000000000000000000000',
+      UniswapV3QuoterV2: data.UniswapV3QuoterV2 || '0x0000000000000000000000000000000000000000',
+      MultiPoolerV2: data.MultiPoolerV2 || '0x0000000000000000000000000000000000000000',
+      WbtcBatchNFTMinter: data.WbtcBatchNFTMinter || '0x0000000000000000000000000000000000000000',
     }
     log.debug('📡 fetchLocalAddresses: Mapped addresses:', addresses)
 

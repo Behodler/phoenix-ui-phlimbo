@@ -1,5 +1,5 @@
-// Copied from phStaging2 server/deployments/addresses.ts @ 9fe9f576c7fc6e3104ca72741c58e733fe7b791c. Do not edit locally; re-sync by re-copying.
-// Generated interface from local.json on 2026-12-03T11:38:59.173Z
+// Copied from phStaging2 server/deployments/addresses.ts @ 009578bd8f8f8013d11ba86d0e279ab5cb3f4527. Do not edit locally; re-sync by re-copying.
+// Generated interface from local.json on 2026-12-17T01:23:46.805Z
 // Chain ID: 31337 (anvil)
 // This interface can be copied directly into UI projects
 
@@ -60,6 +60,7 @@ export interface ContractAddresses {
   Antimatter: string;
   StableStakerV2: string;
   ViewRouter: string;
+  UniswapV3QuoterV2: string;
   UniswapHelper: string;
   AntimatterPoolSeeder: string;
   AntimatterSusdsPair: string;
@@ -71,5 +72,7 @@ export interface ContractAddresses {
   NudgeDiscountLockableBatchMinter: string;
   StepLockGate: string;
   UsdcToWbtcAccumulator: string;
+  MultiPoolerV2: string;
+  WbtcBatchNFTMinter: string;
   BalancerLPMigrator: string;
 }
