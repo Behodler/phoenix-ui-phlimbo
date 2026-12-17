@@ -8,11 +8,34 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { WhatsNewProvider } from './WhatsNewProvider';
 import WhatsNewCard from './WhatsNewCard';
 import WhatsNewPill from './WhatsNewPill';
-import { DISCLAIMER_ACKNOWLEDGED_KEY, WHATS_NEW_ACKED_KEY, WHATS_NEW_SNOOZED_KEY } from './whatsNewLogic';
+import { DISCLAIMER_ACKNOWLEDGED_KEY, WHATS_NEW_ACKED_KEY, WHATS_NEW_SNOOZED_KEY, parseWhatsNew } from './whatsNewLogic';
 import { WHATS_NEW_URL } from '../../hooks/useWhatsNew';
 
 const NOW = Date.UTC(2026, 11, 14);
-const SEED: unknown = JSON.parse(readFileSync(resolve(__dirname, '../../../docs/whats-new.seed.json'), 'utf8'));
+/**
+ * A fixed fixture, not the live seed: docs/whats-new.seed.json changes with every announcement,
+ * so the card's behaviour tests must not depend on its copy. The seed itself is checked by the
+ * "seed file" block at the bottom.
+ */
+const SEED_PATH = resolve(__dirname, '../../../docs/whats-new.seed.json');
+const SEED: unknown = [
+  {
+    id: 'bitcoin-buildup-usdc',
+    title: 'Bitcoin Buildup NFT now sells for USDC',
+    body: 'You no longer need BTC to buy the Bitcoin Buildup NFT. Pay with USDC at the current mint price.',
+    cta: { label: 'Buy with USDC', href: '/nft' },
+    publishedAt: '2026-12-01',
+    maxAgeDays: 60,
+  },
+  {
+    id: 'antimatter-boost',
+    title: 'Antimatter now has a boost',
+    body: 'A boost has been added to Antimatter. Open the Stake tab to see how it applies to your position.',
+    cta: { label: 'Open Stake', href: '/staking' },
+    publishedAt: '2026-11-20',
+    maxAgeDays: 60,
+  },
+];
 const SEED_IDS = ['bitcoin-buildup-usdc', 'antimatter-boost'];
 
 function jsonResponse(body: unknown, init: { ok?: boolean; status?: number } = {}) {
@@ -275,6 +298,27 @@ describe('what\'s-new wallet isolation', () => {
     for (const spec of imports) {
       expect(spec).not.toMatch(/wagmi|viem|rainbow|contract|wallet|ethers/i);
       expect(allowed).toContain(spec);
+    }
+  });
+});
+
+describe('seed file', () => {
+  const raw: unknown = JSON.parse(readFileSync(SEED_PATH, 'utf8'));
+
+  it('is an array whose every item survives validation with its CTA intact', () => {
+    expect(Array.isArray(raw)).toBe(true);
+    const rawItems = raw as Array<{ id: string; cta?: unknown }>;
+    const parsed = parseWhatsNew(raw);
+    expect(parsed.map((i) => i.id)).toEqual(rawItems.map((i) => i.id));
+    for (const item of parsed) {
+      const source = rawItems.find((r) => r.id === item.id)!;
+      expect(item.cta !== undefined, `${item.id} lost its CTA`).toBe(source.cta !== undefined);
+    }
+  });
+
+  it('follows the copy rules (no "pot")', () => {
+    for (const item of parseWhatsNew(raw)) {
+      expect(`${item.title} ${item.body} ${item.cta?.label ?? ''}`).not.toMatch(/\bpot\b/i);
     }
   });
 });

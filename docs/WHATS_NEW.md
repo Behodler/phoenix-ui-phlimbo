@@ -101,15 +101,15 @@ The card is also held back, rendering nothing (no card, no pill), while:
 ## Publishing an update (human, by hand)
 
 1. Edit `docs/whats-new.seed.json`. Add new items with a fresh `id`; do not reuse or rename ids.
-2. Upload it:
+2. Publish it:
    ```
-   aws s3 cp docs/whats-new.seed.json s3://phusd.behodler.io/whats-new.json --content-type application/json
+   yarn whats-new:publish
    ```
-3. Invalidate CloudFront for that path so the change appears immediately (otherwise it is
-   stale until the TTL; a full `yarn deploy` invalidates `/*` anyway):
-   ```
-   aws cloudfront create-invalidation --distribution-id E1R43V3HMD4UVM --paths '/whats-new.json'
-   ```
-4. Check `https://phoenixdefi.app/whats-new.json` returns the new JSON.
+   `scripts/publishWhatsNew.sh` first runs the "seed file" guard test, so a file with a dropped
+   item, a lost CTA or banned copy is never uploaded. It then copies the file alone to
+   `s3://phusd.behodler.io/whats-new.json` as the `phoenix-deploy` profile, invalidates only
+   `/whats-new.json` on CloudFront and waits for the invalidation to finish.
+3. Check `https://phoenixdefi.app/whats-new.json` returns the new JSON.
+4. Commit the seed, so the repo copy matches what is live.
 
-To withdraw an item early, delete it from the file (or lower its `maxAgeDays`) and re-upload.
+To withdraw an item early, delete it from the file (or lower its `maxAgeDays`) and re-publish.

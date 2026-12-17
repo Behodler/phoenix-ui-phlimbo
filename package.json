@@ -9,6 +9,7 @@
     "aws:invalidate": "bash scripts/invalidateCDN.sh",
     "predeploy": "bash scripts/assertDeployable.sh",
     "deploy": "bash scripts/deploy.sh",
+    "whats-new:publish": "bash scripts/publishWhatsNew.sh",
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

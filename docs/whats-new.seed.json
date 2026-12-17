@@ -1,17 +1,33 @@
 [
   {
+    "id": "step-lock",
+    "title": "Lock the Whale Discount batch for yourself",
+    "body": "You can now lock the Whale Discount batch with your protocol NFTs (EYE Ignition, Smouldering Scarcity, Flax Wild Fire), one NFT per step. While your lock holds, only you can mint the batch.",
+    "cta": { "label": "Open Whale Discount", "href": "/nft" },
+    "publishedAt": "2026-12-18",
+    "maxAgeDays": 60
+  },
+  {
+    "id": "nft-bonfire",
+    "title": "Burn NFTs for Antimatter in the Bonfire",
+    "body": "The Forge now has an NFT Bonfire. Burn one NFT to take all the Antimatter that has accrued since the last burn. The first burner takes it all.",
+    "cta": { "label": "Open Forge", "href": "/forge" },
+    "publishedAt": "2026-12-18",
+    "maxAgeDays": 60
+  },
+  {
     "id": "bitcoin-buildup-usdc",
-    "title": "Bitcoin Buildup NFT now sells for USDC",
-    "body": "You no longer need BTC to buy the Bitcoin Buildup NFT. Pay with USDC at the current mint price.",
-    "cta": { "label": "Buy with USDC", "href": "/nft" },
-    "publishedAt": "2026-12-01",
+    "title": "Bitcoin Buildup: pay in USDC, mint in batches",
+    "body": "You no longer need BTC to buy the Bitcoin Buildup NFT. Pay with USDC at the current mint price, and mint several in one transaction with batch minting.",
+    "cta": { "label": "Mint Bitcoin Buildup", "href": "/nft" },
+    "publishedAt": "2026-12-18",
     "maxAgeDays": 60
   },
   {
     "id": "antimatter-boost",
-    "title": "Antimatter now has a boost",
-    "body": "A boost has been added to Antimatter. Open the Stake tab to see how it applies to your position.",
-    "cta": { "label": "Open Stake", "href": "/staking" },
+    "title": "Boosted phUSD when you annihilate with USDe",
+    "body": "Annihilating Antimatter with USDe now pays extra phUSD. Turn on the boost in the Forge's Annihilate row to get the larger payout.",
+    "cta": { "label": "Open Forge", "href": "/forge" },
     "publishedAt": "2026-11-20",
     "maxAgeDays": 60
   }
