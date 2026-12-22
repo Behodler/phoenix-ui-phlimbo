@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import { useBuyOrderMarkets } from '../../../hooks/useBuyOrders';
 import { useUniMarket, type LiquidityAction, type TopMode } from '../../../hooks/useUniMarket';
 import SegmentedControl from '../../ui/SegmentedControl';
 import UniswapLogo from '../../ui/UniswapLogo';
+import BuyOrdersPanel from '../buyOrders/BuyOrdersPanel';
 import AddLiquidityPanel from './AddLiquidityPanel';
 import LiquidityPositionCard from './LiquidityPositionCard';
 import PressedToggle from './PressedToggle';
@@ -13,10 +16,13 @@ import SwapPanel from './SwapPanel';
 import TokenPickerPanel from './TokenPickerPanel';
 import { FOCUS_RING, GHOST_ICON_BTN, INSET } from './styles';
 
-const MODE_OPTIONS: { value: TopMode; label: string }[] = [
+/** Buy orders have their own contracts and reads, so `useUniMarket` knows nothing about them. */
+type Mode = TopMode | 'orders';
+const MODE_OPTIONS: { value: Mode; label: string }[] = [
   { value: 'swap', label: 'Swap' },
   { value: 'liquidity', label: 'Liquidity' },
 ];
+const ORDERS_OPTION: { value: Mode; label: string } = { value: 'orders', label: 'Buy orders' };
 
 /**
  * "Market" — the Uniswap V2 phUSD/sUSDS market (stories 084, 085:
@@ -33,6 +39,22 @@ export default function MarketUniTab() {
   const quote = isSwap ? m.swap : isRemove ? m.remove : m.add;
   const hasStats = quote.valid;
   const stats = quote.stats;
+
+  // A third mode, buy orders, appears once at least one of its contracts is live.
+  const hasBuyOrders = useBuyOrderMarkets().length > 0;
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  const showOrders = hasBuyOrders && ordersOpen;
+  const modeControl = (
+    <SegmentedControl<Mode>
+      options={hasBuyOrders ? [...MODE_OPTIONS, ORDERS_OPTION] : MODE_OPTIONS}
+      value={showOrders ? 'orders' : m.topMode}
+      onChange={(mode) => {
+        setOrdersOpen(mode === 'orders');
+        if (mode !== 'orders') m.setTopMode(mode);
+      }}
+      ariaLabel="Mode"
+    />
+  );
 
   return (
     <div className="p-6 flex flex-col gap-5 tabular-nums">
@@ -67,17 +89,18 @@ export default function MarketUniTab() {
         </span>
       </div>
 
+      {showOrders ? (
+        <>
+          <div className="flex justify-center">{modeControl}</div>
+          <BuyOrdersPanel />
+        </>
+      ) : (
       <section
         aria-label="Trade panel"
         className="relative w-full max-w-[560px] mx-auto bg-pxusd-teal-800 border border-pxusd-teal-600 rounded-[18px] p-4 flex flex-col gap-3.5"
       >
         <div className="flex items-center justify-between gap-3">
-          <SegmentedControl<TopMode>
-            options={MODE_OPTIONS}
-            value={m.topMode}
-            onChange={m.setTopMode}
-            ariaLabel="Mode"
-          />
+          {modeControl}
           <button
             type="button"
             aria-label="Transaction settings"
@@ -148,6 +171,7 @@ export default function MarketUniTab() {
           <TokenPickerPanel rows={m.tokenRows} note={m.pickerNote} onSelect={m.selectToken} onClose={m.closePicker} />
         )}
       </section>
+      )}
 
       <p className="self-center inline-flex items-center gap-2 min-h-[44px] text-sm font-medium text-pxusd-orange-300">
         <UniswapLogo className="w-4 h-4" />

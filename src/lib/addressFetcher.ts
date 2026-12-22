@@ -112,6 +112,9 @@ export async function fetchLocalAddresses(): Promise<ContractAddresses> {
       UniswapV3QuoterV2: data.UniswapV3QuoterV2 || '0x0000000000000000000000000000000000000000',
       MultiPoolerV2: data.MultiPoolerV2 || '0x0000000000000000000000000000000000000000',
       WbtcBatchNFTMinter: data.WbtcBatchNFTMinter || '0x0000000000000000000000000000000000000000',
+      EarningBuyOrdersUSDC: data.EarningBuyOrdersUSDC,
+      EarningBuyOrdersUSDe: data.EarningBuyOrdersUSDe,
+      EarningBuyOrdersDola: data.EarningBuyOrdersDola,
     }
     log.debug('📡 fetchLocalAddresses: Mapped addresses:', addresses)
 

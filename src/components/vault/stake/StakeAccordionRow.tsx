@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import LiveYieldCounter from '../staking/LiveYieldCounter';
 import SegmentedControl from '../../ui/SegmentedControl';
 import { fmtUSD, fmtAmount, fmtAPY } from './formatStake';
@@ -124,6 +124,13 @@ export interface StakeAccordionRowProps {
   onWithdraw: (amount: string) => void | Promise<void>;
   onClaim: () => void | Promise<void>;
   onApprove?: () => void | Promise<void>;
+  /**
+   * A second way to pay for a stake. When set, the Stake sub-tab offers a choice
+   * between the stake token and this one, and shows `panel` for the latter.
+   */
+  altStake?: { symbol: string; panel: ReactNode };
+  /** Extra action shown under the Claim button. */
+  claimExtra?: ReactNode;
 }
 
 /**
@@ -398,8 +405,11 @@ export default function StakeAccordionRow({
   onWithdraw,
   onClaim,
   onApprove,
+  altStake,
+  claimExtra,
 }: StakeAccordionRowProps) {
   const [subTab, setSubTab] = useState<SubAction>('stake');
+  const [payWithAlt, setPayWithAlt] = useState(false);
   const [stakeAmount, setStakeAmount] = useState('');
   const [withdrawAmount, setWithdrawAmount] = useState('');
 
@@ -651,7 +661,22 @@ export default function StakeAccordionRow({
             <span className="text-[12px] text-muted-foreground">{pool.tagline}</span>
           </div>
 
-          {subTab === 'stake' && (
+          {subTab === 'stake' && altStake && (
+            <div className="mb-3.5 flex flex-wrap items-center gap-3">
+              <span className="text-[12px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Pay with</span>
+              <SegmentedControl<'stake' | 'alt'>
+                ariaLabel="Pay with"
+                value={payWithAlt ? 'alt' : 'stake'}
+                onChange={(v) => setPayWithAlt(v === 'alt')}
+                options={[
+                  { value: 'stake', label: pool.stakeToken },
+                  { value: 'alt', label: altStake.symbol },
+                ]}
+              />
+            </div>
+          )}
+          {subTab === 'stake' && altStake && payWithAlt && altStake.panel}
+          {subTab === 'stake' && !(altStake && payWithAlt) && (
             <div>
               <AmountField
                 label="Stake amount"
@@ -813,6 +838,7 @@ export default function StakeAccordionRow({
                     ? 'Claim rewards'
                     : `Claim ${pool.earnToken}`}
               </button>
+              {claimExtra}
             </div>
           )}
         </div>

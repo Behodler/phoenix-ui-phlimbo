@@ -174,6 +174,16 @@ describe('ForgeTab', () => {
     expect(screen.getByRole('button', { name: 'Annihilate Antimatter' })).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('opens the row another part of the app asked for, then reports it done', () => {
+    const onRowOpened = vi.fn();
+    const { rerender } = render(<ForgeTab openRow="bonfire" onRowOpened={onRowOpened} />);
+    expect(screen.getByRole('button', { name: BONFIRE })).toHaveAttribute('aria-expanded', 'true');
+    expect(onRowOpened).toHaveBeenCalledOnce();
+    // The parent clears the request; the row stays open and the user stays in control.
+    rerender(<ForgeTab openRow={null} onRowOpened={onRowOpened} />);
+    expect(screen.getByRole('button', { name: BONFIRE })).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('remembers that every row was collapsed', async () => {
     const user = userEvent.setup();
     const first = render(<ForgeTab />);
