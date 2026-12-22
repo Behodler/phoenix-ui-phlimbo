@@ -50,3 +50,42 @@ export function stackWeeks(weeks: YieldWeek[], keys: string[]): StackedPoint[] {
 export function formatWeek(week: string, provisional = false): string {
   return `Week of ${formatDay(week)}${provisional ? ' · accruing (provisional)' : ''}`;
 }
+
+/** Running total per strategy: week N holds everything earned up to and including week N. */
+export function cumulativeWeeks(weeks: YieldWeek[], keys: string[]): YieldWeek[] {
+  const acc: Record<string, number> = Object.fromEntries(keys.map((k) => [k, 0]));
+  return weeks.map((w) => {
+    for (const k of keys) {
+      const n = w.usd[k];
+      if (typeof n === 'number' && Number.isFinite(n)) acc[k] += Math.max(0, n);
+    }
+    return { ...w, usd: { ...acc }, total: keys.reduce((sum, k) => sum + acc[k], 0) };
+  });
+}
+
+export interface YieldSummary {
+  /** Everything earned across the listed weeks, including the week still accruing. */
+  total: number;
+  /** Monday of the first listed week. */
+  since: string;
+  /** The most recent finished week, or null when only the current one is listed. */
+  lastFull: YieldWeek | null;
+  /** The finished week before `lastFull`, for the week-on-week change. */
+  previousFull: YieldWeek | null;
+  /** Total earned per strategy key. */
+  byKey: Record<string, number>;
+}
+
+/** Headline figures for the yield card, or null when there are no weeks. */
+export function summarizeYield(weeks: YieldWeek[], keys: string[]): YieldSummary | null {
+  if (!weeks.length) return null;
+  const last = cumulativeWeeks(weeks, keys)[weeks.length - 1];
+  const full = weeks.filter((w) => !w.provisional);
+  return {
+    total: last.total,
+    since: weeks[0].week,
+    lastFull: full[full.length - 1] ?? null,
+    previousFull: full[full.length - 2] ?? null,
+    byKey: last.usd,
+  };
+}

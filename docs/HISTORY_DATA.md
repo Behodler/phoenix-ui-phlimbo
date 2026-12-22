@@ -21,6 +21,7 @@ The schema (v1) and the indexer's behaviour are documented in
 The retired NudgeDiscountBatchMinter (`0xD412…C42a`) stopped at the 2026-12-04 step-lock
 cutover. Its 34 `BatchMinted` rows (blocks 26448947 → 26552650) are committed verbatim at
 `src/data/history/nudgeDiscountMinterBatchMints.mainnet.json` (same shape as `BatchMintRow`).
+(`src/data/history/retiredBatchMints.ts` exports them; the Stats tab's Activity card counts them too.)
 `RecentBatchMints` shows frozen ∪ live rows, deduped on `txHash.toLowerCase():logIndex`, newest
 first. If the live fetch fails, the section still says "History unavailable right now"; frozen-only
 data is not shown on its own, because it would look current.

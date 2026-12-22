@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import SegmentedControl from '../../ui/SegmentedControl';
 import { TVL_CATEGORIES, useTvl } from '../../../hooks/useTvl';
 import type { TvlCategoryKey, TvlDay } from '../../../hooks/useTvl';
+import ActivityCard from './ActivityCard';
+import MilestoneList from './MilestoneList';
 import TvlChart from './TvlChart';
+import YieldEarnedCard from './YieldEarnedCard';
+import { MILESTONES } from './milestones';
 import type { TvlRange } from './tvlFormat';
 import {
   CATEGORY_META,
@@ -137,8 +141,8 @@ function ownedNote(key: TvlCategoryKey, day: TvlDay): string | null {
  * range, hide categories, pin a day from the chart and open any category for its detail.
  *
  * Every figure comes from `/tvl.json`, a daily mainnet snapshot written by the
- * phusd-tvl-snapshot Lambda (lambda-tvl/README.md has the counting rules). The UI does no
- * chain reads here, so the numbers are the same on every network and without a wallet.
+ * phusd-tvl-snapshot Lambda (lambda-tvl/README.md has the counting rules). The yield and activity
+ * cards below it read `/yield.json` and `/history.json` in the same way. The UI does no chain reads here, so the numbers are the same on every network and without a wallet.
  */
 interface StatsTabProps {
   /** Owner of PhlimboV3 or an allowlisted admin (`VaultPage.hasAdminAccess`): sees the reading date and method notes. */
@@ -164,9 +168,13 @@ export default function StatsTab({ hasAdminAccess = false }: StatsTabProps) {
   const [pinned, setPinned] = useState<string | null>(null);
   const [open, setOpen] = useState<ReadonlySet<TvlCategoryKey>>(new Set());
 
+  const [milestone, setMilestone] = useState<string | null>(null);
+  const toggleMilestone = (id: string) => setMilestone((cur) => (cur === id ? null : id));
+
   const setRange = (r: TvlRange) => {
     setRangeState(r);
     setPinned(null);
+    setMilestone(null);
   };
   const toggleHidden = (k: TvlCategoryKey) =>
     setHidden((prev) => {
@@ -200,7 +208,7 @@ export default function StatsTab({ hasAdminAccess = false }: StatsTabProps) {
       <div className="mb-5">
         <h2 className="text-2xl font-bold text-foreground mb-2">Stats</h2>
         <p className="text-sm text-muted-foreground">
-          Total value locked in Phoenix, read from Ethereum mainnet.
+          Value locked, yield earned and recent activity in Phoenix, read from Ethereum mainnet.
         </p>
       </div>
 
@@ -351,6 +359,16 @@ export default function StatsTab({ hasAdminAccess = false }: StatsTabProps) {
                       hidden={hidden}
                       selected={pinned ?? null}
                       onSelect={setPinned}
+                      milestones={MILESTONES}
+                      activeMilestone={milestone}
+                      onMilestone={toggleMilestone}
+                    />
+                    <MilestoneList
+                      milestones={MILESTONES}
+                      from={showsEarly ? rangeEarlier?.[0]?.date : rangeDays[0]?.date}
+                      to={rangeDays[rangeDays.length - 1]?.date}
+                      active={milestone}
+                      onToggle={toggleMilestone}
                     />
                     <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1.5 text-xs" role="group" aria-label="Show or hide categories">
                       {TVL_CATEGORIES.map((k) => {
@@ -400,6 +418,9 @@ export default function StatsTab({ hasAdminAccess = false }: StatsTabProps) {
             )}
           </>
         )}
+
+        <YieldEarnedCard />
+        <ActivityCard />
 
         {latest && hasAdminAccess && (
           /* Method (admins only) */

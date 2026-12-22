@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { TvlCategoryKey, TvlDay } from '../../../hooks/useTvl';
 import { TVL_CATEGORIES } from '../../../hooks/useTvl';
+import type { Milestone } from './milestones';
+import { MARKER_ROW_H, layoutMarkers } from './milestones';
 import { H, PAD, PLOT_H, dayTs, timeTicks, useChartWidth } from './chartKit';
 import { CATEGORY_META, earlyPoints, formatDay, formatDayShort, formatUsd, gridValues as gridFor, niceMax, stackDays } from './tvlFormat';
 
@@ -10,6 +12,11 @@ interface Selection {
   selected?: string | null;
   /** Called with the date of a full-breakdown point the visitor pins. */
   onSelect?: (date: string) => void;
+  /** Dated events drawn as numbered markers above the plot. */
+  milestones?: Milestone[];
+  /** Id of the milestone whose description is open. */
+  activeMilestone?: string | null;
+  onMilestone?: (id: string) => void;
 }
 
 type Props = Selection &
@@ -106,12 +113,18 @@ export default function TvlChart(props: Props) {
   const someHidden = props.mode === 'categories' && (props.hidden?.size ?? 0) > 0;
 
   const h = hover !== null && hover < dates.length ? hover : null;
+  // Markers sit in their own strip above the plot; ones that would touch move up a row.
+  const markers = layoutMarkers(
+    (props.milestones ?? []).filter((m) => m.date >= dates[0] && m.date <= dates[dates.length - 1]),
+    x,
+  );
+  const stripH = markers.length ? (Math.max(...markers.map((m) => m.row)) + 1) * MARKER_ROW_H : 0;
   const tipLeftPct = h !== null ? (x(dates[h]) / W) * 100 : 0;
 
   return (
     <div className="relative" ref={wrapRef}>
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 ${-stripH} ${W} ${H + stripH}`}
         className="w-full h-auto select-none"
         role="img"
         aria-label={props.mode === 'categories' ? 'Total value locked by category, daily' : props.label}
@@ -142,6 +155,49 @@ export default function TvlChart(props: Props) {
             <path d={a.line} fill="none" stroke={CATEGORY_META[a.key].color} strokeWidth={1.5} />
           </g>
         ))}
+        {markers.map(({ milestone: m, number, cx, row }) => {
+          const active = m.id === props.activeMilestone;
+          const cy = -row * MARKER_ROW_H - MARKER_ROW_H / 2;
+          return (
+            <g
+              key={m.id}
+              data-testid={`tvl-milestone-${m.id}`}
+              style={{ cursor: 'pointer' }}
+              onPointerDown={(e) => {
+                e.stopPropagation(); // a marker opens its note; it must not also pin a day
+                props.onMilestone?.(m.id);
+              }}
+            >
+              <title>{`${m.title}, ${formatDay(m.date)}`}</title>
+              <line
+                x1={cx}
+                x2={cx}
+                y1={cy}
+                y2={PAD.top + PLOT_H}
+                stroke={active ? 'var(--pxusd-orange-400)' : 'currentColor'}
+                strokeOpacity={active ? 0.9 : 0.25}
+                strokeDasharray="2 3"
+              />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={8}
+                fill={active ? 'var(--pxusd-orange-400)' : 'var(--pxusd-teal-700)'}
+                stroke="var(--pxusd-orange-400)"
+              />
+              <text
+                x={cx}
+                y={cy + 3.5}
+                textAnchor="middle"
+                fontSize={10}
+                fontWeight={700}
+                fill={active ? 'var(--pxusd-teal-950)' : 'currentColor'}
+              >
+                {number}
+              </text>
+            </g>
+          );
+        })}
         {hasEarly && firstFull && (
           <g>
             <line
@@ -194,8 +250,9 @@ export default function TvlChart(props: Props) {
       </svg>
       {h !== null && (
         <div
-          className="pointer-events-none absolute top-2 z-10 min-w-[230px] rounded-lg border border-border bg-pxusd-teal-950 px-3 py-2 text-xs shadow-lg"
+          className="pointer-events-none absolute z-10 min-w-[230px] rounded-lg border border-border bg-pxusd-teal-950 px-3 py-2 text-xs shadow-lg"
           style={{
+            top: stripH + 8,
             left: `${tipLeftPct}%`,
             transform: tipLeftPct > 60 ? 'translateX(calc(-100% - 12px))' : 'translateX(12px)',
           }}
