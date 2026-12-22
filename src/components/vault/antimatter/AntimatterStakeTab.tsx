@@ -70,13 +70,14 @@ interface PoolFormState {
 
 const INITIAL_FORM: PoolFormState = { tab: 'annihilate', stakeAmt: '', wdAmt: '' };
 
-export default function AntimatterStakeTab() {
+/** `initialPool` is the row open on arrival: the phUSD farm unless a link asks for a stable pool. */
+export default function AntimatterStakeTab({ initialPool = 'phusd-v3' }: { initialPool?: string }) {
   const pool = usePhlimboV3Pool(true);
   const view = pool.view;
   const stable = useStableStakerPools(true);
 
-  // Single open row keeps the surface calm. Default to the phUSD farm.
-  const [expandedId, setExpandedId] = useState<string | null>('phusd-v3');
+  // Single open row keeps the surface calm. Defaults to the phUSD farm.
+  const [expandedId, setExpandedId] = useState<string | null>(initialPool);
   const toggle = (id: string) => setExpandedId((cur) => (cur === id ? null : id));
 
   const [forms, setForms] = useState<Record<string, PoolFormState>>({});

@@ -11,6 +11,10 @@ interface Props {
   weeks: YieldWeek[];
   /** Series in stacking order, bottom first. */
   series: YieldSeries[];
+  /** Accessible name; defaults to the weekly chart's. */
+  ariaLabel?: string;
+  /** Tooltip label for the top of the stack. */
+  totalLabel?: string;
 }
 
 /** Fill opacity of a settled week's bands, and of the still-accruing last segment. */
@@ -22,7 +26,12 @@ const PROVISIONAL_FILL_OPACITY = 0.25;
  * total. Same look as the History TVL chart. When the last week is provisional, the segment
  * leading to it is drawn faded with a dashed edge. Hover shows the nearest week.
  */
-export default function YieldChart({ weeks, series }: Props) {
+export default function YieldChart({
+  weeks,
+  series,
+  ariaLabel = 'Weekly gross yield by strategy, all time',
+  totalLabel = 'Total',
+}: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref: wrapRef, width: W } = useChartWidth();
   const PLOT_W = W - PAD.left - PAD.right;
@@ -84,7 +93,7 @@ export default function YieldChart({ weeks, series }: Props) {
         viewBox={`0 0 ${W} ${H}`}
         className="w-full h-auto select-none"
         role="img"
-        aria-label="Weekly gross yield by strategy, all time"
+        aria-label={ariaLabel}
         onMouseMove={onMove}
         onMouseLeave={() => setHover(null)}
       >
@@ -152,7 +161,7 @@ export default function YieldChart({ weeks, series }: Props) {
             ) : null,
           )}
           <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold text-foreground">
-            <span>Total</span>
+            <span>{totalLabel}</span>
             <span className="tabular-nums">{formatUsd(stacked[h].total)}</span>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { TvlDoc, UseTvlResult } from '../../../hooks/useTvl';
 import { parseTvl } from '../../../hooks/useTvl';
@@ -10,6 +10,15 @@ const mockUseTvl = vi.fn<() => UseTvlResult>();
 vi.mock('../../../hooks/useTvl', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../hooks/useTvl')>();
   return { ...actual, useTvl: () => mockUseTvl() };
+});
+
+vi.mock('../../../hooks/useYield', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../hooks/useYield')>();
+  return { ...actual, useYield: () => ({ data: null, isLoading: false, isUnavailable: true }) };
+});
+vi.mock('../../../hooks/useEventHistory', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../hooks/useEventHistory')>();
+  return { ...actual, useEventHistory: () => ({ history: null, isLoading: false, isUnavailable: true }) };
 });
 
 const doc = (days: TvlDoc['days'], defillama: TvlDoc['defillama'] = []): TvlDoc => ({
@@ -35,7 +44,7 @@ describe('StatsTab', () => {
   it('shows a fallback when tvl.json is unavailable', () => {
     mockUseTvl.mockReturnValue({ tvl: null, isLoading: false, isUnavailable: true });
     render(<StatsTab />);
-    expect(screen.getByText(/not available right now/)).toBeInTheDocument();
+    expect(screen.getByText(/TVL figures are not available right now/)).toBeInTheDocument();
   });
 
   it('shows the headline, the DefiLlama-comparable figure and every category', () => {
@@ -168,6 +177,64 @@ describe('StatsTab interactivity', () => {
     await user.click(screen.getByRole('button', { name: /Liquidity pools/, expanded: false }));
     expect(screen.getByTestId('tvl-detail-phoenixPools').textContent).toMatch(/phUSD\/sUSDS/);
     delete TODAY.categories.minting.tokens;
+  });
+});
+
+describe('StatsTab milestones', () => {
+  beforeEach(() => {
+    mockUseTvl.mockReset();
+    const days = [day('2026-06-01', [1, 1, 1, 1, 1]), day('2026-11-15', [2, 2, 2, 2, 2]), TODAY];
+    mockUseTvl.mockReturnValue({ tvl: doc(days), isLoading: false, isUnavailable: false });
+  });
+
+  it('opens and closes a milestone from its key, without pinning a day', async () => {
+    const user = userEvent.setup();
+    render(<StatsTab />);
+    const key = screen.getByRole('button', { name: /NFT Bonfire/ });
+    await user.click(key);
+    expect(screen.getByTestId('milestone-detail').textContent).toMatch(/10 Nov 2026/);
+    expect(screen.queryByTestId('tvl-pin')).not.toBeInTheDocument();
+    await user.click(key);
+    expect(screen.queryByTestId('milestone-detail')).not.toBeInTheDocument();
+  });
+
+  it('opens a milestone from its chart marker, without pinning a day', () => {
+    render(<StatsTab />);
+    fireEvent.pointerDown(screen.getByTestId('tvl-milestone-whale-discount'));
+    expect(screen.getByTestId('milestone-detail').textContent).toMatch(/Whale Discount/);
+    expect(screen.queryByTestId('tvl-pin')).not.toBeInTheDocument();
+  });
+
+  it('lists only milestones inside the chosen range', async () => {
+    const user = userEvent.setup();
+    render(<StatsTab />);
+    // Step lock (4 Dec) is after the last reading (30 Nov).
+    expect(screen.queryByRole('button', { name: /Step lock/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Uniswap/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '1M' }));
+    expect(screen.queryByRole('button', { name: /Uniswap/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Whale Discount/ })).toBeInTheDocument();
+  });
+});
+
+describe('StatsTab category buttons', () => {
+  beforeEach(() => {
+    mockUseTvl.mockReset();
+    mockUseTvl.mockReturnValue({ tvl: doc([TODAY]), isLoading: false, isUnavailable: false });
+  });
+
+  it.each([
+    ['Mint phUSD', { tab: 'Mint' }],
+    ['Stake for Antimatter', { tab: 'Stake', section: 'stable-pools' }],
+    ['Stake phUSD', { tab: 'Stake' }],
+    ['Add liquidity', { tab: 'Market', section: 'liquidity' }],
+    ['Mint an NFT', { tab: 'NFT' }],
+  ])('%s goes to its tab without opening the row', async (label, to) => {
+    const onNavigate = vi.fn();
+    render(<StatsTab onNavigate={onNavigate} />);
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith(to);
+    expect(screen.queryByTestId(/^tvl-detail-/)).not.toBeInTheDocument();
   });
 });
 

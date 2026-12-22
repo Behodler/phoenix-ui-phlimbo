@@ -24,10 +24,10 @@ const MODE_OPTIONS: { value: TopMode; label: string }[] = [
  * live in story 087). Quotes, reserves, balances and allowances are read
  * on-chain, and approvals plus UniswapHelper calls are sent, by
  * `useUniMarket`; while the helper or pair address is missing it disables
- * every read and write. Takes no props.
+ * every read and write. `initialMode` picks the mode shown on arrival.
  */
-export default function MarketUniTab() {
-  const m = useUniMarket();
+export default function MarketUniTab({ initialMode = 'swap' }: { initialMode?: TopMode }) {
+  const m = useUniMarket(initialMode);
   const isSwap = m.mode === 'swap';
   const isRemove = m.mode === 'remove';
   const quote = isSwap ? m.swap : isRemove ? m.remove : m.add;

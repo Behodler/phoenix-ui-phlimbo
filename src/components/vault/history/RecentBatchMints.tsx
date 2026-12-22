@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useEventHistory, type BatchMintRow } from '../../../hooks/useEventHistory';
-import retiredMinterBatchMints from '../../../data/history/nudgeDiscountMinterBatchMints.mainnet.json';
+import { RETIRED_MINTER_BATCH_MINTS } from '../../../data/history/retiredBatchMints';
 import RecentHistorySection, {
   AddressLink,
   AgeLink,
@@ -27,14 +27,6 @@ import {
 import { LIQUID_SKY_PHOENIX_DISPATCHER_INDEX, historyNftFor } from './historyNfts';
 
 const TEMPLATE = '70px minmax(0,1fr) 56px 56px 110px 56px';
-
-/**
- * Frozen history of the retired NudgeDiscountBatchMinter (0xD412…C42a), retired at
- * the 2026-12-04 step-lock cutover: 34 rows, blocks 26448947 → 26552650, captured
- * from the live history.json before the indexer stopped tracking that minter
- * (story 109). The indexer now only serves the live lockable minter's rows.
- */
-const RETIRED_MINTER_BATCH_MINTS: readonly BatchMintRow[] = retiredMinterBatchMints as BatchMintRow[];
 
 /**
  * "Recent batch mints" under the NFT › Whale discount panel. Every batch mint is
