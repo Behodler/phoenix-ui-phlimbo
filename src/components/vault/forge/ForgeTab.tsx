@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import ForgeAccordionRow from './ForgeAccordionRow';
 import ForgeStatusPill from './ForgeStatusPill';
 import AnnihilateTool from './AnnihilateTool';
@@ -42,6 +42,10 @@ export interface ForgeTabProps {
    * built-in rows.
    */
   rows?: ForgeRowDef[];
+  /** Row to open, set when the user arrives from a link to one tool. */
+  openRow?: ForgeToolKey | null;
+  /** Called once `openRow` has been opened, so the request is not repeated. */
+  onRowOpened?: () => void;
 }
 
 /**
@@ -51,8 +55,14 @@ export interface ForgeTabProps {
  * Every row is live: `useForgeAnnihilate`, `useForgeHarvest` and
  * `useForgeBonfire` own the reads and writes; the row bodies are presentational.
  */
-export default function ForgeTab({ rows: rowsOverride }: ForgeTabProps = {}) {
+export default function ForgeTab({ rows: rowsOverride, openRow, onRowOpened }: ForgeTabProps = {}) {
   const [openKey, setOpenKey] = useState<string | null>(readStoredOpenKey);
+  useEffect(() => {
+    if (!openRow) return;
+    setOpenKey(openRow);
+    writeStoredOpenKey(openRow);
+    onRowOpened?.();
+  }, [openRow, onRowOpened]);
   const annihilate = useForgeAnnihilate();
   const harvest = useForgeHarvest();
   const bonfire = useForgeBonfire();

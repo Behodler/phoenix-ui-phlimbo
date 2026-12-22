@@ -5,6 +5,9 @@ import AntimatterAccordionRow from './AntimatterAccordionRow';
 import StakeAccordionRow from '../stake/StakeAccordionRow';
 import type { RewardLeg, StakeRowModel } from '../stake/StakeAccordionRow';
 import { fmtAmount } from '../stake/formatStake';
+import StakeFromUsdcPanel from '../buyAndStake/StakeFromUsdcPanel';
+import ReinvestPanel from '../buyAndStake/ReinvestPanel';
+import EarningsCalculator from '../earnings/EarningsCalculator';
 import { usePhlimboV3Pool } from '../../../hooks/usePhlimboV3Pool';
 import { useStableStakerPools } from '../../../hooks/useStableStakerPools';
 import { useKenduPrice } from '../../../hooks/useKenduPrice';
@@ -208,10 +211,13 @@ export default function AntimatterStakeTab() {
 
   if (!view) {
     return (
-      <div className="p-5 text-[13px] text-muted-foreground">
-        {pool.isLoading
-          ? 'Loading the staking pool…'
-          : 'The staking pool could not be loaded on this network. Check that your wallet is on a supported network and try again.'}
+      <div className="p-5">
+        <p className="mb-5 text-[13px] text-muted-foreground">
+          {pool.isLoading
+            ? 'Loading the staking pool…'
+            : 'The staking pool could not be loaded on this network. Check that your wallet is on a supported network and try again.'}
+        </p>
+        <EarningsCalculator />
       </div>
     );
   }
@@ -246,6 +252,19 @@ export default function AntimatterStakeTab() {
           onWithdraw={pool.withdraw}
           onClaim={pool.claim}
           onApprove={pool.approve}
+          altStake={{
+            symbol: 'USDC',
+            panel: <StakeFromUsdcPanel paused={pool.isPaused} minimumStake={view.minimumStake} onDone={pool.refresh} />,
+          }}
+          claimExtra={
+            <ReinvestPanel
+              pendingUsdc={view.pendingStableRewards}
+              paused={pool.isPaused}
+              minimumStake={view.minimumStake}
+              onDone={pool.refresh}
+              otherReward={rewards ? promoLabel : undefined}
+            />
+          }
         />
       </div>
 
@@ -354,6 +373,8 @@ export default function AntimatterStakeTab() {
           />
         );
       })}
+
+      <EarningsCalculator />
     </div>
   );
 }
