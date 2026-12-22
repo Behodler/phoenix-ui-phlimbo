@@ -24,6 +24,9 @@ import MarketUniTab from '../components/vault/marketUni/MarketUniTab';
 import NFTListTab, { type NFTSubTab } from '../components/vault/NFTListTab';
 import AntimatterStakeTab from '../components/vault/antimatter/AntimatterStakeTab';
 import ForgeTab from '../components/vault/forge/ForgeTab';
+import HappeningNowStrip from '../components/vault/happeningNow/HappeningNowStrip';
+import type { HappeningTarget } from '../lib/happeningNow';
+import type { ForgeToolKey } from '../data/forgeMockData';
 import StatsTab from '../components/vault/stats/StatsTab';
 import YieldCard from '../components/vault/stats/YieldCard';
 import Admin from '../components/vault/Admin';
@@ -201,6 +204,17 @@ export default function VaultPage() {
   // phUSD panel (usePhUsdStakePool), which owns its own DepositView polling.
   // The DepositView polling + USDC/phUSD APY derivations that previously fed
   // those tabs (and their ContextBox/YieldRewardsInfo) were removed here.
+
+  // Forge row a "Happening now" item asked for. ForgeTab clears it once opened.
+  const [forgeRowRequest, setForgeRowRequest] = useState<ForgeToolKey | null>(null);
+  const openHappening = (target: HappeningTarget) => {
+    const tab: Tab = target === 'whale-discount' ? 'NFT' : 'Forge';
+    if (target === 'whale-discount') setNftSubTab('whale-discount');
+    else setForgeRowRequest(target);
+    setActiveTab(tab);
+    const path = TAB_TO_PATH[tab] ?? DEFAULT_PATH;
+    if (path !== location.pathname) navigate(path);
+  };
 
   // Determine tabs based on network and owner status
   // - Show Admin tab if user is the owner
@@ -733,6 +747,9 @@ export default function VaultPage() {
       <main className="mx-auto max-w-6xl lg:max-w-[93rem] px-4 py-8 pb-20 grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6">
         {/* Left: Main card */}
         <section className="min-w-0">
+          <ErrorBoundary>
+            <HappeningNowStrip onOpen={openHappening} />
+          </ErrorBoundary>
           <div className="phoenix-card p-0 overflow-hidden">
             <TabNavigation
               tabs={tabs}
@@ -795,7 +812,7 @@ export default function VaultPage() {
               </ErrorBoundary>
             ) : activeTab === "Forge" ? (
               <ErrorBoundary>
-                <ForgeTab />
+                <ForgeTab openRow={forgeRowRequest} onRowOpened={() => setForgeRowRequest(null)} />
               </ErrorBoundary>
             ) : activeTab === "Stats" ? (
               <ErrorBoundary>

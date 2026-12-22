@@ -297,6 +297,20 @@ heartbeat.
   a `var()`, so `border-pxusd-purple-300/45` compiles to the invalid `rgb(#C4AEEA / .45)` and the
   whole declaration is dropped. Use inline literal `rgba(...)`.
 
+### Stake from USDC, Reinvest and the earnings calculator
+
+`useBuyAndStake` + `src/lib/buyAndStake.ts` drive both flows: (claim) → approve USDC → `UniswapHelper.swapToPhUSD`
+→ approve phUSD → `PhlimboV3.stake`. A wallet that supports it (EIP-5792 `atomic`) gets one `sendCalls` bundle,
+others get one prompt per step.
+
+- Keep `forceAtomic: true`, the exact-amount approvals, and the pre-signing re-read. Never resend a refused bundle
+  automatically: the user has to press the button again.
+- A bundle stakes the swap's **minimum** output, because the real output is unknown when it is signed. Step by step,
+  it stakes the phUSD `Transfer` amount from the swap receipt.
+- Reinvest must never spend USDC the wallet already held, so it stops if the claim pays less than expected.
+- Bundle success is only reported after the receipt is confirmed through the app's own RPC.
+- `EarningsCalculator` reads nothing until opened, and shows no figures while a rate or the price is unknown.
+
 ### `/staking` is DeFi Llama's deep-link target
 
 The tab id is the literal string `"Stake"`, and `src/lib/tabRoutes.ts` maps `/stake`, `/staking`
@@ -344,6 +358,13 @@ so the row headers can share them.
 
 _Historical note: NFT Bonfire was an admin-only mock (`SYAHarvester.owner()`-gated, title
 suffixed "- only visible to admins") until the live wiring landed. Do not reinstate the gate._
+
+## The "Happening now" strip
+
+`HappeningNowStrip` sits above the tabs for every visitor, so `useHappeningNow` makes one multicall when the app
+opens and at most one every ten minutes after that. On mainnet it reads through `freeMainnetClient`, which has no paid
+fallback. Keep both: they are what stop visitor numbers from using up the paid RPC account. Rules for what counts as active are in `src/lib/happeningNow.ts`. An item whose reads fail is left out. Harvest
+shows only the yield waiting, never a profit: profitability needs the gas estimate the Forge tab makes.
 
 ## The `Stats` tab: TVL from a static file
 

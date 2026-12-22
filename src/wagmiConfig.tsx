@@ -1,7 +1,7 @@
 import { createConfig, http, fallback, unstable_connector } from 'wagmi'
 import { injected } from 'wagmi/connectors'
 import { mainnet, arbitrum, sepolia } from 'wagmi/chains'
-import { defineChain, ProviderDisconnectedError, type Transport } from 'viem'
+import { createPublicClient, defineChain, ProviderDisconnectedError, type Transport } from 'viem'
 import { connectorsForWallets } from '@rainbow-me/rainbowkit'
 import {
   metaMaskWallet,
@@ -98,6 +98,30 @@ export function chainsForMode(isDev: boolean) {
   return isDev ? DEV_CHAINS : PROD_CHAINS
 }
 
+/**
+ * Free public mainnet endpoints, tried in order. All verified to send
+ * Access-Control-Allow-Origin for https://phoenixdefi.app — an endpoint
+ * without it surfaces every outage as an opaque CORS error in the console.
+ * retryCount is lowered from viem's default of 3 because `fallback` only
+ * advances to the next transport once the current one exhausts its
+ * retries — at the default, a full public-endpoint outage would burn ~16
+ * backed-off attempts before reaching the paid fallback in `wagmiConfig`.
+ */
+const publicMainnetTransports = () => [
+  http('https://eth.drpc.org', { retryCount: 1 }),
+  http('https://mainnet.gateway.tenderly.co', { retryCount: 1 }),
+]
+
+/**
+ * Mainnet reads the app can do without, such as the "Happening now" strip.
+ * Public endpoints only: it never reaches the paid fallback, so it cannot use up
+ * that account's allowance however many visitors there are.
+ */
+export const freeMainnetClient = createPublicClient({
+  chain: mainnet,
+  transport: fallback(publicMainnetTransports(), { retryCount: 0 }),
+})
+
 export const wagmiConfig = createConfig({
   chains: chainsForMode(import.meta.env.DEV),
   connectors,
@@ -113,15 +137,7 @@ export const wagmiConfig = createConfig({
       // Receipt and transaction-by-hash lookups skip it: see
       // WALLET_UNTRUSTED_METHODS above.
       withoutReceiptMethods(unstable_connector(injected)),
-      // Free public endpoints, tried in order. All verified to send
-      // Access-Control-Allow-Origin for https://phoenixdefi.app — an endpoint
-      // without it surfaces every outage as an opaque CORS error in the console.
-      // retryCount is lowered from viem's default of 3 because `fallback` only
-      // advances to the next transport once the current one exhausts its
-      // retries — at the default, a full public-endpoint outage would burn ~16
-      // backed-off attempts before reaching the paid fallback below.
-      http('https://eth.drpc.org', { retryCount: 1 }),
-      http('https://mainnet.gateway.tenderly.co', { retryCount: 1 }),
+      ...publicMainnetTransports(),
       // Paid last resort (VITE_MAINNET_FALLBACK_RPC_URL). Deliberately last so
       // normal traffic never reaches it; it only carries load when every public
       // endpoint above is down. Note this URL is inlined into the client bundle
