@@ -347,8 +347,8 @@ suffixed "- only visible to admins") until the live wiring landed. Do not reinst
 
 ## The `Stats` tab: TVL from a static file
 
-`src/components/vault/stats/`, routed at `/stats`. Every figure comes from `/tvl.json`, a daily
-mainnet snapshot written by the `phusd-tvl-snapshot` Lambda (`lambda-tvl/`, see
+`src/components/vault/stats/`, routed at `/stats`. The yield and activity cards read `/yield.json`
+and `/history.json`; every TVL figure comes from `/tvl.json`, a mainnet snapshot written by the `phusd-tvl-snapshot` Lambda (`lambda-tvl/`, see
 `docs/TVL_DATA.md`). The tab makes **no chain reads and no third-party requests**: DefiLlama's
 series is fetched by the Lambda and embedded in the file.
 

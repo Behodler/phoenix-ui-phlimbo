@@ -7,6 +7,8 @@ import MilestoneList from './MilestoneList';
 import TvlChart from './TvlChart';
 import YieldEarnedCard from './YieldEarnedCard';
 import { MILESTONES } from './milestones';
+import type { StatsDestination } from './categoryActions';
+import { CATEGORY_ACTIONS } from './categoryActions';
 import type { TvlRange } from './tvlFormat';
 import {
   CATEGORY_META,
@@ -147,9 +149,11 @@ function ownedNote(key: TvlCategoryKey, day: TvlDay): string | null {
 interface StatsTabProps {
   /** Owner of PhlimboV3 or an allowlisted admin (`VaultPage.hasAdminAccess`): sees the reading date and method notes. */
   hasAdminAccess?: boolean;
+  /** Opens another tab from a category's button. Without it the buttons are not shown. */
+  onNavigate?: (to: StatsDestination) => void;
 }
 
-export default function StatsTab({ hasAdminAccess = false }: StatsTabProps) {
+export default function StatsTab({ hasAdminAccess = false, onNavigate }: StatsTabProps) {
   const { tvl, isLoading, isUnavailable } = useTvl();
   const days = useMemo(() => tvl?.days ?? [], [tvl]);
   const latest = days.length ? days[days.length - 1] : null;
@@ -319,6 +323,17 @@ export default function StatsTab({ hasAdminAccess = false }: StatsTabProps) {
                       {isOpen && (
                         <div className="px-5 pb-3 pl-[2.6rem]">
                           <CategoryDetail categoryKey={key} day={shown} />
+                        </div>
+                      )}
+                      {onNavigate && (
+                        <div className="px-5 pb-3.5 pl-[2.6rem]">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate(CATEGORY_ACTIONS[key].to)}
+                            className="rounded-lg border border-pxusd-orange-400 px-3.5 py-1.5 text-[13px] font-semibold text-pxusd-orange-300 hover:bg-white/[0.06]"
+                          >
+                            {CATEGORY_ACTIONS[key].label} <span aria-hidden="true">→</span>
+                          </button>
                         </div>
                       )}
                     </li>

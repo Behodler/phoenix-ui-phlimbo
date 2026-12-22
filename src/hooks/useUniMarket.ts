@@ -334,8 +334,11 @@ function usePairPool(pair: Address | undefined, target: Address | undefined, spx
   return { pool, refetch };
 }
 
-export function useUniMarket() {
-  const [state, setState] = useState<UniMarketState>(INITIAL_STATE);
+/** `initialMode` is the mode shown on mount, for links that go straight to Liquidity. */
+export function useUniMarket(initialMode: TopMode = 'swap') {
+  const [state, setState] = useState<UniMarketState>(() =>
+    initialMode === 'liquidity' ? { ...INITIAL_STATE, mode: INITIAL_STATE.lastLiq } : INITIAL_STATE,
+  );
   const patch = useCallback((p: Partial<UniMarketState>) => setState((prev) => ({ ...prev, ...p })), []);
 
   const { address: wallet } = useAccount();

@@ -25,6 +25,8 @@ import NFTListTab, { type NFTSubTab } from '../components/vault/NFTListTab';
 import AntimatterStakeTab from '../components/vault/antimatter/AntimatterStakeTab';
 import ForgeTab from '../components/vault/forge/ForgeTab';
 import StatsTab from '../components/vault/stats/StatsTab';
+import type { StatsDestination } from '../components/vault/stats/categoryActions';
+import { STABLE_POOLS } from '../data/stableStakerPools';
 import YieldCard from '../components/vault/stats/YieldCard';
 import Admin from '../components/vault/Admin';
 import FAQ from '../components/vault/FAQ';
@@ -195,6 +197,29 @@ export default function VaultPage() {
   }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [nftSubTab, setNftSubTab] = useState<NFTSubTab>('mint');
+
+  // Part of the tab to open on arrival, when a Stats button asked for one.
+  const [arrivalSection, setArrivalSection] = useState<StatsDestination['section']>();
+
+  const goToTab = (tab: Tab, section?: StatsDestination['section']) => {
+    setArrivalSection(section);
+    setActiveTab(tab);
+    // Sync URL with the active tab when it maps to a friendly
+    // path. Tabs without a friendly path fall back to "/".
+    // `replace: false` pushes a history entry so the browser
+    // back button walks through prior tab selections.
+    const targetPath = TAB_TO_PATH[tab] ?? DEFAULT_PATH;
+    if (targetPath !== location.pathname) {
+      navigate(targetPath, { replace: false });
+    }
+  };
+
+  /** A category button on the Stats tab: open its tab from the top, on the right part. */
+  const goFromStats = ({ tab, section }: StatsDestination) => {
+    if (tab === 'NFT') setNftSubTab('mint');
+    goToTab(tab, section);
+    window.scrollTo({ top: 0 });
+  };
 
   // NOTE (story 069): the legacy Deposit/Withdraw tabs were removed. Their
   // phUSD stake/withdraw/claim functionality now lives on the Stake tab's
@@ -737,17 +762,7 @@ export default function VaultPage() {
             <TabNavigation
               tabs={tabs}
               activeTab={activeTab}
-              onTabChange={(tab) => {
-                setActiveTab(tab);
-                // Sync URL with the active tab when it maps to a friendly
-                // path. Tabs without a friendly path fall back to "/".
-                // `replace: false` pushes a history entry so the browser
-                // back button walks through prior tab selections.
-                const targetPath = TAB_TO_PATH[tab] ?? DEFAULT_PATH;
-                if (targetPath !== location.pathname) {
-                  navigate(targetPath, { replace: false });
-                }
-              }}
+              onTabChange={(tab) => goToTab(tab)}
             />
 
             {/* Tab content */}
@@ -771,7 +786,7 @@ export default function VaultPage() {
               </ErrorBoundary>
             ) : activeTab === "Stake" ? (
               <ErrorBoundary>
-                <AntimatterStakeTab />
+                <AntimatterStakeTab initialPool={arrivalSection === 'stable-pools' ? STABLE_POOLS[0].id : undefined} />
               </ErrorBoundary>
             ) : activeTab === "Testnet Faucet" ? (
               <TestnetFaucet />
@@ -783,7 +798,7 @@ export default function VaultPage() {
               </ErrorBoundary>
             ) : activeTab === "Market" ? (
               <ErrorBoundary>
-                <MarketUniTab />
+                <MarketUniTab initialMode={arrivalSection === 'liquidity' ? 'liquidity' : undefined} />
               </ErrorBoundary>
             ) : activeTab === "NFT" ? (
               <ErrorBoundary>
@@ -799,7 +814,7 @@ export default function VaultPage() {
               </ErrorBoundary>
             ) : activeTab === "Stats" ? (
               <ErrorBoundary>
-                <StatsTab hasAdminAccess={hasAdminAccess} />
+                <StatsTab hasAdminAccess={hasAdminAccess} onNavigate={goFromStats} />
               </ErrorBoundary>
             ) : null}
           </div>

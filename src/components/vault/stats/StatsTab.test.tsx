@@ -217,6 +217,27 @@ describe('StatsTab milestones', () => {
   });
 });
 
+describe('StatsTab category buttons', () => {
+  beforeEach(() => {
+    mockUseTvl.mockReset();
+    mockUseTvl.mockReturnValue({ tvl: doc([TODAY]), isLoading: false, isUnavailable: false });
+  });
+
+  it.each([
+    ['Mint phUSD', { tab: 'Mint' }],
+    ['Stake for Antimatter', { tab: 'Stake', section: 'stable-pools' }],
+    ['Stake phUSD', { tab: 'Stake' }],
+    ['Add liquidity', { tab: 'Market', section: 'liquidity' }],
+    ['Mint an NFT', { tab: 'NFT' }],
+  ])('%s goes to its tab without opening the row', async (label, to) => {
+    const onNavigate = vi.fn();
+    render(<StatsTab onNavigate={onNavigate} />);
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith(to);
+    expect(screen.queryByTestId(/^tvl-detail-/)).not.toBeInTheDocument();
+  });
+});
+
 describe('StatsTab admin-only notes', () => {
   beforeEach(() => {
     mockUseTvl.mockReset();
