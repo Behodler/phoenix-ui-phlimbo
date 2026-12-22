@@ -3,7 +3,17 @@
  * `server/deployments/addresses.ts` — never edit it locally; re-sync by
  * re-copying (see `src/types/generated/phStaging2/`).
  */
-export type { ContractAddresses } from './generated/phStaging2/addresses'
+import type { ContractAddresses as DeployedAddresses } from './generated/phStaging2/addresses'
+
+/**
+ * The EarningBuyOrders contracts, one per stablecoin. phStaging2 has no keys for
+ * them yet, so they are optional here and the feature stays hidden while they are
+ * missing. Once the copied files carry them, delete this type and export the copy
+ * directly again.
+ */
+export type BuyOrderAddressKey = 'EarningBuyOrdersUSDC' | 'EarningBuyOrdersUSDe' | 'EarningBuyOrdersDola'
+
+export type ContractAddresses = DeployedAddresses & Partial<Record<BuyOrderAddressKey, `0x${string}`>>
 
 
 /**

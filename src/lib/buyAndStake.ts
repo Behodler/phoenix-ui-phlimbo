@@ -16,11 +16,11 @@ import {
   isAddressEqual,
   parseEventLogs,
   type Address,
-  type Hex,
   type Log,
   type TransactionReceipt,
 } from 'viem';
 import { phlimboV3Abi, uniswapHelperAbi } from '@behodler/phase2-wagmi-hooks';
+import type { EncodedCall } from './walletCalls';
 
 /** Slippage allowed on the USDC → phUSD swap, percent. Same as the Market tab default. */
 export const BUY_SLIPPAGE_PCT = 0.5;
@@ -79,11 +79,6 @@ export function planSteps(
   return steps;
 }
 
-export interface EncodedCall {
-  to: Address;
-  data: Hex;
-}
-
 /** `stakeAmount` is the minimum in a bundle, and the amount really received one step at a time. */
 export function encodeStep(
   step: StepKey,
@@ -117,32 +112,6 @@ export function receivedIn(receipt: Pick<TransactionReceipt, 'logs'>, token: Add
   return parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: receipt.logs as Log[] })
     .filter((l) => isAddressEqual(l.address, token) && isAddressEqual(l.args.to, wallet))
     .reduce((sum, l) => sum + l.args.value, 0n);
-}
-
-/** What the wallet says about bundling calls (EIP-5792 `atomic` capability). */
-export type BundleSupport =
-  /** Already a smart account: bundles straight away. */
-  | 'supported'
-  /** The wallet will first ask to upgrade this account to a smart account (EIP-7702). */
-  | 'ready'
-  | 'none';
-
-export function bundleSupport(capabilities: unknown): BundleSupport {
-  const status = (capabilities as { atomic?: { status?: unknown } } | undefined)?.atomic?.status;
-  return status === 'supported' || status === 'ready' ? status : 'none';
-}
-
-/**
- * EIP-5792 codes for "this wallet won't bundle that": unsupported capability,
- * upgrade refused, atomicity unsupported. Plus the generic "no such method".
- */
-const BUNDLE_REFUSED_CODES = new Set([5700, 5750, 5760, 4200, -32601]);
-
-export function isBundleRefusal(error: unknown): boolean {
-  for (let e = error as { code?: unknown; cause?: unknown } | undefined, i = 0; e && i < 8; e = e.cause as typeof e, i++) {
-    if (typeof e.code === 'number' && BUNDLE_REFUSED_CODES.has(e.code)) return true;
-  }
-  return false;
 }
 
 export type ReinvestVerdict = 'worth-it' | 'wait' | 'unknown';

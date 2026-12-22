@@ -359,6 +359,23 @@ so the row headers can share them.
 _Historical note: NFT Bonfire was an admin-only mock (`SYAHarvester.owner()`-gated, title
 suffixed "- only visible to admins") until the live wiring landed. Do not reinstate the gate._
 
+## Buy orders (Market tab)
+
+`src/components/vault/buyOrders/`, with `useBuyOrders` (reads), `useBuyOrderActions` (writes) and `src/lib/buyOrders.ts`
+(maths). Limit orders to buy phUSD with USDC, USDe or DOLA that earn Antimatter in StableStakerV2 while they wait. One
+`EarningBuyOrders` contract per coin, from the `stable-staker` repo.
+
+- The mode is hidden until at least one of `EarningBuyOrdersUSDC`, `EarningBuyOrdersUSDe` and `EarningBuyOrdersDola` has a
+  live address. They are optional keys added in `src/types/contracts.ts`, because the copied phStaging2 files do not have
+  them yet. Remove that extension once they do. The ABI is hand-copied in `earningBuyOrdersAbi.ts` until the hooks package
+  ships it.
+- The price an order starts buying at is a little below its limit (`triggerPrice`), because the limit includes the pool
+  fee, the keeper fee and the conversion cost. Show both, never the limit alone as the drop needed.
+- USDe is counted after the strategy's haircut. Unknown figures show as a dash, never zero.
+- An order is not a guaranteed floor or a protection for the price: keep that out of the copy, and keep the warning that the
+  price may go on falling and that an order may never fill.
+- Transactions go through `src/lib/walletCalls.ts`, shared with Stake from USDC and Reinvest.
+
 ## The "Happening now" strip
 
 `HappeningNowStrip` sits above the tabs for every visitor, so `useHappeningNow` makes one multicall when the app

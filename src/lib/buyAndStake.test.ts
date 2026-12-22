@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, erc20Abi, type Address, type Log } from 'viem';
 import { phlimboV3Abi, uniswapHelperAbi } from '@behodler/phase2-wagmi-hooks';
-import {
-  bundleSupport, encodeStep, isBundleRefusal, planSteps, receivedIn, reinvestAdvice, type BuyAndStakePlan,
-} from './buyAndStake';
+import { encodeStep, planSteps, receivedIn, reinvestAdvice, type BuyAndStakePlan } from './buyAndStake';
+import { bundleSupport, isBundleRefusal } from './walletCalls';
 
 const addr = (n: number) => `0x${n.toString(16).padStart(40, '0')}` as Address;
 const ctx = { wallet: addr(1), usdc: addr(2), phUsd: addr(3), helper: addr(4), farm: addr(5) };

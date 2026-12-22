@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { useAccount, useCapabilities, useChainId, useConfig, usePublicClient, useReadContract } from 'wagmi';
-import { getAccount, sendCalls, sendTransaction, waitForCallsStatus } from 'wagmi/actions';
+import { sendTransaction } from 'wagmi/actions';
 import { keepPreviousData } from '@tanstack/react-query';
-import { WaitForCallsStatusTimeoutError, erc20Abi, type Address, type Hash, type PublicClient, type TransactionReceipt } from 'viem';
+import { erc20Abi, type Address, type Hash, type PublicClient } from 'viem';
 import { phlimboV3Abi, uniswapHelperAbi } from '@behodler/phase2-wagmi-hooks';
 import { useContractAddresses } from '../contexts/ContractAddressContext';
 import { useToast } from '../components/ui/ToastProvider';
@@ -14,28 +14,33 @@ import { deadlineFromNow } from './useUniMarket';
 import { decodeContractError } from '../lib/decodeContractError';
 import { liveAddress } from '../lib/liveAddress';
 import { fmtUnits, minOut, swapQuote, type SwapQuote } from '../lib/uniV2Math';
-import { MAX_PRICE_IMPACT, explorerTxUrl } from '../data/uniMarketConfig';
+import { MAX_PRICE_IMPACT } from '../data/uniMarketConfig';
 import {
   BUY_SLIPPAGE_PCT,
-  bundleSupport,
   encodeStep,
-  isBundleRefusal,
   planSteps,
   receivedIn,
-  type BundleSupport,
   type BuyAndStakeContext,
   type BuyAndStakeKind,
   type BuyAndStakePlan,
-  type EncodedCall,
   type StepKey,
 } from '../lib/buyAndStake';
+import {
+  RunStopped,
+  assertWallet,
+  bundleSupport,
+  dryRun,
+  isBundleRefusal,
+  isWaitTimeout,
+  sendBundle,
+  viewTx,
+  waitForReceipt,
+  type BundleSupport,
+} from '../lib/walletCalls';
 import { log } from '../utils/logger';
 
 const REFRESH_MS = 12_000;
 const QUOTE_DEBOUNCE_MS = 300;
-const TX_TIMEOUT_MS = 10 * 60_000;
-/** The dry run is a safety extra: give up on it rather than hold the user up. */
-const DRY_RUN_TIMEOUT_MS = 8_000;
 
 /**
  * The run in progress. Kept outside React so that leaving the Stake tab and
@@ -51,9 +56,6 @@ interface RunState {
 }
 const IDLE = { kind: null, mode: 'steps', steps: [], stepIdx: 0 } as const;
 export const useBuyAndStakeRun = create<RunState>(() => ({ ...IDLE, steps: [], bundleRefused: false }));
-
-/** A stop we explain to the user: nothing went wrong on chain. */
-class RunStopped extends Error {}
 
 const usd = (raw: bigint) => fmtUnits(raw, 6, 2);
 const ph = (raw: bigint) => fmtUnits(raw, 18, 2);
@@ -162,13 +164,7 @@ export function useBuyAndStake({ kind, usdcIn, minimumStake, onDone }: BuyAndSta
     let boughtPhUsd = false;
     useBuyAndStakeRun.setState({ kind, mode: asBundle ? 'bundle' : 'steps', steps: previewSteps, stepIdx: 0 });
 
-    /** The wallet or network can change between two prompts: never carry on with the wrong one. */
-    const assertSameWallet = () => {
-      const now = getAccount(config);
-      if (now.address?.toLowerCase() !== wallet.toLowerCase() || now.chainId !== chainId) {
-        throw new RunStopped('Your wallet account or network changed, so the remaining steps were stopped.');
-      }
-    };
+    const assertSameWallet = () => assertWallet(config, wallet, chainId);
 
     try {
       assertSameWallet();
@@ -183,18 +179,12 @@ export function useBuyAndStake({ kind, usdcIn, minimumStake, onDone }: BuyAndSta
       let hash: Hash | undefined;
       if (asBundle) {
         addToast({ type: 'info', title: 'Confirm in Wallet', description: 'Your wallet will show every step in one confirmation.', duration: 30000 });
-        // forceAtomic: all of it happens, or none of it does.
-        const { id } = await sendCalls(config, {
-          account: wallet, chainId, forceAtomic: true, calls: calls.map(({ to, data }) => ({ to, data, value: 0n })),
+        hash = await sendBundle(config, publicClient, {
+          wallet, chainId, calls,
+          onSubmitted: () =>
+            addToast({ type: 'info', title: 'Transaction Submitted', description: 'Waiting for blockchain confirmation...', duration: 30000 }),
+          failed: 'The bundle did not go through. Nothing was bought or staked.',
         });
-        addToast({ type: 'info', title: 'Transaction Submitted', description: 'Waiting for blockchain confirmation...', duration: 30000 });
-        const result = await waitForCallsStatus(config, { id, timeout: TX_TIMEOUT_MS });
-        // The wallet's word is not enough (see WALLET_UNTRUSTED_METHODS in wagmiConfig):
-        // check the transaction itself through the app's own RPC.
-        hash = result.receipts?.at(-1)?.transactionHash;
-        if (result.status !== 'success') throw new RunStopped('The bundle did not go through. Nothing was bought or staked.');
-        if (!hash) throw new RunStopped('Your wallet gave no transaction to check. Look at its activity before trying again.');
-        await waitForReceipt(publicClient, hash);
       } else {
         for (const [i, step] of steps.entries()) {
           useBuyAndStakeRun.setState({ stepIdx: i });
@@ -227,7 +217,7 @@ export function useBuyAndStake({ kind, usdcIn, minimumStake, onDone }: BuyAndSta
     } catch (error) {
       log.error('Buy and stake failed:', error);
       const kept = boughtPhUsd ? ' The phUSD you bought is in your wallet. You can stake it by choosing phUSD in the Stake form.' : '';
-      if (error instanceof WaitForCallsStatusTimeoutError || (error as Error)?.name === 'WaitForTransactionReceiptTimeoutError') {
+      if (isWaitTimeout(error)) {
         addToast({ type: 'warning', title: 'Still Waiting', description: 'This is taking longer than usual. Check your wallet before trying again, because it may still go through.', duration: 30000 });
       } else if (asBundle && isBundleRefusal(error)) {
         useBuyAndStakeRun.setState({ bundleRefused: true });
@@ -302,52 +292,6 @@ async function freshPlan(
   const minPhUsd = freshMin > shownMin ? freshMin : shownMin;
   if (minPhUsd < minimumStake) throw new RunStopped('That amount is below the smallest stake the farm accepts.');
   return { kind, usdcIn, minPhUsd, deadline: deadlineFromNow(), usdcAllowance, phUsdAllowance };
-}
-
-/**
- * Run the whole sequence as an `eth_simulateV1` before anything is signed, so a
- * step that would revert is caught while the user still holds their USDC. Not
- * every RPC offers the method: when it is missing the run carries on, still
- * protected by the on-chain minimum and deadline.
- */
-async function dryRun(client: PublicClient, account: Address, calls: EncodedCall[]): Promise<void> {
-  let results: readonly { status: string; error?: Error }[];
-  try {
-    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Dry run timed out')), DRY_RUN_TIMEOUT_MS));
-    const [block] = await Promise.race([
-      client.simulateBlocks({ blocks: [{ calls: calls.map((c) => ({ account, to: c.to, data: c.data })) }] }),
-      timeout,
-    ]);
-    results = block.calls;
-  } catch (error) {
-    log.warn('Buy and stake dry run unavailable:', error);
-    return;
-  }
-  const failed = results.find((r) => r.status === 'failure');
-  if (failed) {
-    log.warn('Buy and stake dry run failed:', failed.error);
-    throw new RunStopped('A test run shows this would fail right now, so nothing was sent. Try again in a minute, or try a smaller amount.');
-  }
-}
-
-/** Mined and successful, or it throws. A cancelled or replaced transaction counts as a failure. */
-async function waitForReceipt(client: PublicClient, hash: Hash): Promise<TransactionReceipt> {
-  let replaced = false;
-  const receipt = await client.waitForTransactionReceipt({
-    hash,
-    timeout: TX_TIMEOUT_MS,
-    onReplaced: ({ reason }) => {
-      replaced = reason !== 'repriced';
-    },
-  });
-  if (replaced) throw new RunStopped('The transaction was cancelled or replaced in your wallet.');
-  if (receipt.status !== 'success') throw new RunStopped('The transaction reverted, so that step did not happen.');
-  return receipt;
-}
-
-function viewTx(chainId: number, hash: Hash | undefined) {
-  const url = explorerTxUrl(chainId, hash);
-  return url ? { action: { label: 'View Transaction', onClick: () => window.open(url, '_blank') } } : {};
 }
 
 function useDebounced(value: bigint): bigint {

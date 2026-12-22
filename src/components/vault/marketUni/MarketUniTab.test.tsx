@@ -27,6 +27,9 @@ const POOL: PoolState = { rPh: e18('2000'), rS: e18('1850'), totalSupply: e18('1
 
 let market: UniMarket;
 vi.mock('../../../hooks/useUniMarket', () => ({ useUniMarket: () => market }));
+const buyOrders = vi.hoisted(() => ({ markets: [] as unknown[] }));
+vi.mock('../../../hooks/useBuyOrders', () => ({ useBuyOrderMarkets: () => buyOrders.markets }));
+vi.mock('../buyOrders/BuyOrdersPanel', () => ({ default: () => <div>Buy orders panel</div> }));
 
 const swap = swapQuote({
   tok: 'USDC', dir: 'buy', inWei: parseUnits('100', 6), quoteOut: e18('93.5'), quoteLoading: false, quoteError: false,
@@ -304,6 +307,20 @@ describe('MarketUniTab (story 087, live hook mocked)', () => {
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Swap', 'Liquidity']);
     fireEvent.click(screen.getByRole('tab', { name: 'Liquidity' }));
     expect(market.setTopMode).toHaveBeenCalledWith('liquidity');
+  });
+
+  it('offers buy orders only while a buy-order contract is live', () => {
+    buyOrders.markets = [{}];
+    const { rerender } = render(<MarketUniTab />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Buy orders' }));
+    expect(screen.getByText('Buy orders panel')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Trade panel' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Swap' }));
+    expect(screen.getByRole('region', { name: 'Trade panel' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Buy orders' }));
+    buyOrders.markets = [];
+    rerender(<MarketUniTab />);
+    expect(screen.queryByText('Buy orders panel')).toBeNull();
   });
 
   it('add liquidity: position card, deposit boxes, "up to" deposit and wrap stats', () => {
