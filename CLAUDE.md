@@ -361,8 +361,9 @@ suffixed "- only visible to admins") until the live wiring landed. Do not reinst
 
 ## The "Happening now" strip
 
-`HappeningNowStrip` sits above the tabs for every visitor, so `useHappeningNow` makes one multicall per minute and no
-more. Rules for what counts as active are in `src/lib/happeningNow.ts`. An item whose reads fail is left out. Harvest
+`HappeningNowStrip` sits above the tabs for every visitor, so `useHappeningNow` makes one multicall when the app
+opens and at most one every ten minutes after that. On mainnet it reads through `freeMainnetClient`, which has no paid
+fallback. Keep both: they are what stop visitor numbers from using up the paid RPC account. Rules for what counts as active are in `src/lib/happeningNow.ts`. An item whose reads fail is left out. Harvest
 shows only the yield waiting, never a profit: profitability needs the gas estimate the Forge tab makes.
 
 ## The `Stats` tab: TVL from a static file
