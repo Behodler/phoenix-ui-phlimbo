@@ -44,6 +44,18 @@ describe('BuyOrdersPanel: new order', () => {
     expect(screen.getByText('It would start buying straight away')).toBeInTheDocument();
   });
 
+  it('goes down to one cent and steps a cent at a time', () => {
+    render(<BuyOrdersPanel />);
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lower the price by one cent' }));
+    expect(screen.getByRole('slider')).toHaveValue('1');
+    expect(screen.getByRole('button', { name: 'Lower the price by one cent' })).toBeDisabled();
+    type('1000');
+    // The order would be most of the farm, so its own yield is far below the headline figure.
+    expect(screen.getByText('998.7%', { selector: 'b' })).toBeInTheDocument();
+    expect(screen.getByText(/About \$1,604\.\d\d a year \(160\.\d%\)/)).toBeInTheDocument();
+  });
+
   it('keeps the chosen limit when the market moves', () => {
     const { rerender } = render(<BuyOrdersPanel />);
     state = { ...state, price: 0.7 };

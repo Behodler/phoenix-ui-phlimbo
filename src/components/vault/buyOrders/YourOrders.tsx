@@ -80,9 +80,9 @@ function Figure({ icon, label, value }: { icon: string; label: string; value: st
   return (
     <div className="flex min-w-0 flex-col justify-between">
       <dt className={`text-[13px] ${DIM}`}>{label}</dt>
-      <dd className="m-0 flex items-center gap-1.5 text-base font-semibold text-foreground">
+      <dd className="m-0 flex flex-wrap items-center gap-x-1.5 text-base font-semibold text-foreground">
         <img src={icon} alt="" className="h-[18px] w-[18px] rounded-full" />
-        <span className="truncate">{value}</span>
+        <span className="[overflow-wrap:anywhere]">{value}</span>
       </dd>
     </div>
   );

@@ -369,6 +369,7 @@ suffixed "- only visible to admins") until the live wiring landed. Do not reinst
   live address. They are optional keys added in `src/types/contracts.ts`, because the copied phStaging2 files do not have
   them yet. Remove that extension once they do. The ABI is hand-copied in `earningBuyOrdersAbi.ts` until the hooks package
   ships it.
+- Limits run from $0.01 to $0.99. The price list shows the cents near the market, then only lower prices in use.
 - The price an order starts buying at is a little below its limit (`triggerPrice`), because the limit includes the pool
   fee, the keeper fee and the conversion cost. Show both, never the limit alone as the drop needed.
 - USDe is counted after the strategy's haircut. Unknown figures show as a dash, never zero.

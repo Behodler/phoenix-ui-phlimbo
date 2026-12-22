@@ -123,18 +123,22 @@ export default function OrderForm({ state, actions, price, tick, onTick }: Order
         <label htmlFor={`${ids}p`} className={`text-sm ${DIM}`}>Most you will pay per phUSD</label>
         <span className="text-3xl font-bold text-foreground">${fmt(limit, 2)}</span>
       </div>
-      <input
-        id={`${ids}p`}
-        type="range"
-        min={MIN_TICK}
-        max={MAX_TICK}
-        step={1}
-        value={tick}
-        disabled={busy}
-        aria-valuetext={`$${fmt(limit, 2)}`}
-        onChange={(e) => onTick(Number(e.target.value))}
-        className="h-11 w-full cursor-pointer accent-pxusd-orange-400"
-      />
+      <div className="flex items-center gap-2">
+        <Step label="Lower the price by one cent" disabled={busy || tick <= MIN_TICK} onClick={() => onTick(tick - 1)}>−</Step>
+        <input
+          id={`${ids}p`}
+          type="range"
+          min={MIN_TICK}
+          max={MAX_TICK}
+          step={1}
+          value={tick}
+          disabled={busy}
+          aria-valuetext={`$${fmt(limit, 2)}`}
+          onChange={(e) => onTick(Number(e.target.value))}
+          className="h-11 min-w-0 flex-1 cursor-pointer accent-pxusd-orange-400"
+        />
+        <Step label="Raise the price by one cent" disabled={busy || tick >= MAX_TICK} onClick={() => onTick(tick + 1)}>+</Step>
+      </div>
 
       <div className="mb-3 mt-1 grid grid-cols-2 gap-2.5">
         <Tile
@@ -156,13 +160,13 @@ export default function OrderForm({ state, actions, price, tick, onTick }: Order
 
       {farm && <YieldCurve farm={farm} price={price} limit={limit} />}
       <p className={`m-0 mb-2 mt-1 text-[13px] ${DIM}`}>
-        The rebound effect: the farm pays out dollars, so a cheaper phUSD earns more for each dollar you spend. Yields follow
-        today’s payout and move as people join or leave.
+        The rebound effect: the farm pays out dollars, so a cheaper phUSD earns more for each dollar you spend. Yields use
+        today’s payout and stakers, so your own stake lowers them a little, and a large order at a low price lowers them a lot.
       </p>
 
       <dl className="m-0 text-sm">
         <Row label="If it all fills">{phUsdOut === undefined ? UNKNOWN : `At least ${fmt(phUsdOut, 2)} phUSD`}</Row>
-        <Row label="Then, staked in the farm">{perYear === undefined ? UNKNOWN : `About $${fmt(perYear, 2)} a year`}</Row>
+        <Row label="Then, staked in the farm">{perYear === undefined ? UNKNOWN : `About $${fmt(perYear, 2)} a year (${fmt((perYear / toNum(amount, decimals)) * 100, 1)}%)`}</Row>
         <Row label="While it waits">{perDay === undefined ? UNKNOWN : `About ${fmt(perDay, 3)} Antimatter a day`}</Row>
       </dl>
 
@@ -201,6 +205,20 @@ function Tile({ label, value, note, hot }: { label: string; value: string; note:
       <b className={`block text-2xl leading-tight ${hot ? 'text-pxusd-orange-300' : 'text-foreground'}`}>{value}</b>
       <span className={`block text-[13px] ${DIM}`}>{note}</span>
     </div>
+  );
+}
+
+function Step({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`h-11 w-11 shrink-0 rounded-xl border border-pxusd-teal-600 bg-pxusd-teal-700 text-xl font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+    >
+      {children}
+    </button>
   );
 }
 

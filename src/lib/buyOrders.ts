@@ -3,7 +3,7 @@
  * phUSD with USDC, USDe or DOLA that earn Antimatter in the Stable Staker while
  * they wait. One `EarningBuyOrders` contract per coin.
  *
- * Limits are whole cents ("ticks", 50 to 99). The contract guarantees that an
+ * Limits are whole cents ("ticks", 1 to 99). The contract guarantees that an
  * order's average price, fees included, never goes above its limit.
  */
 import { encodeFunctionData, erc20Abi, maxUint256, type Address } from 'viem';
@@ -15,7 +15,7 @@ import type { RewardStream } from './earnings';
 import type { EncodedCall } from './walletCalls';
 import { earningBuyOrdersAbi } from './earningBuyOrdersAbi';
 
-export const MIN_TICK = 50;
+export const MIN_TICK = 1;
 export const MAX_TICK = 99;
 /** Uniswap V2 keeps 0.3% of a trade. */
 const POOL_FEE_KEPT = 0.997;
@@ -88,18 +88,18 @@ export interface LadderRow {
 }
 
 /**
- * Rows from just above the market down to the lowest price worth showing: every
- * waiting order, the chosen limit and a little context.
+ * Every cent from just above the market to 12 cents below it, plus any price
+ * further out that has an order waiting or is the chosen limit. Highest first.
  */
 export function ladderRows(
   { price, tick, total, mine }: { price: number; tick: number; total: ReadonlyMap<number, number>; mine: ReadonlyMap<number, number> },
 ): LadderRow[] {
-  const used = [...total].filter(([, v]) => v >= 1).map(([t]) => t);
   const market = price * 100;
-  const high = clampTick(Math.max(Math.ceil(market) + 1, tick, ...used));
-  const low = clampTick(Math.min(Math.floor(market) - 12, tick, ...used));
-  return Array.from({ length: high - low + 1 }, (_, i) => {
-    const t = high - i;
+  const high = clampTick(Math.ceil(market) + 1);
+  const low = clampTick(Math.floor(market) - 12);
+  const shown = new Set([tick, ...[...total].filter(([, v]) => v >= 1).map(([t]) => t)]);
+  for (let t = low; t <= high; t++) shown.add(t);
+  return [...shown].sort((a, b) => b - a).map((t) => {
     const own = mine.get(t) ?? 0;
     return { tick: t, mine: own, others: Math.max(0, (total.get(t) ?? 0) - own) };
   });

@@ -64,7 +64,7 @@ export default function OrdersLadder({ state, price, tick, onTick }: OrdersLadde
                   aria-pressed={on}
                   aria-label={`Use $${fmt(tickPrice(r.tick), 2)}. $${fmt(value, 0)} waiting.`}
                   onClick={() => onTick(r.tick)}
-                  className={`${COLS} h-6 w-full rounded text-left text-sm hover:bg-pxusd-teal-700 ${FOCUS_RING} ${on ? 'text-foreground' : DIM}`}
+                  className={`${COLS} ${i > 0 && rows[i - 1].tick - r.tick > 1 ? 'mt-2' : ''} h-6 w-full rounded text-left text-sm hover:bg-pxusd-teal-700 ${FOCUS_RING} ${on ? 'text-foreground' : DIM}`}
                 >
                   <span>${fmt(tickPrice(r.tick), 2)}</span>
                   <span
@@ -75,7 +75,7 @@ export default function OrdersLadder({ state, price, tick, onTick }: OrdersLadde
                     <span className="bg-pxusd-teal-300" style={{ width: `${(r.others / most) * 100}%` }} />
                   </span>
                   <span className="text-right">{value >= 1 ? `$${fmt(value, 0)}` : ''}</span>
-                  <span className="text-right text-pxusd-orange-300">{y === undefined ? UNKNOWN : `${fmt(y * 100, 1)}%`}</span>
+                  <span className="text-right text-pxusd-orange-300">{y === undefined ? UNKNOWN : `${fmt(y * 100, y < 1 ? 1 : 0)}%`}</span>
                 </button>,
               ];
             })}

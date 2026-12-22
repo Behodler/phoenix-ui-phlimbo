@@ -25,7 +25,7 @@ describe('prices', () => {
     expect(farmYieldAt({ ...farm, totalStaked: 0 }, 0.85)).toBeUndefined();
   });
   it('keeps the suggested limit inside the range the contract accepts', () => {
-    expect([suggestedTick(0.888), suggestedTick(1.2), suggestedTick(0.3)]).toEqual([85, 99, 50]);
+    expect([suggestedTick(0.888), suggestedTick(1.2), suggestedTick(0.3), suggestedTick(0.02)]).toEqual([85, 99, 27, 1]);
   });
   it('counts a deposit haircut', () => expect(creditedAmount(1000, 30)).toBeCloseTo(997));
 });
@@ -39,10 +39,10 @@ describe('orderStatus', () => {
 });
 
 describe('ladderRows', () => {
-  it('covers the market, the chosen limit and every waiting order, highest first', () => {
-    const rows = ladderRows({ price: 0.888, tick: 85, total: new Map([[60, 500], [85, 300], [52, 0]]), mine: new Map([[85, 100]]) });
-    expect(rows[0].tick).toBe(90);
-    expect(rows.at(-1)).toEqual({ tick: 60, mine: 0, others: 500 });
+  it('covers the prices near the market, and further out only those in use', () => {
+    const rows = ladderRows({ price: 0.888, tick: 85, total: new Map([[3, 500], [85, 300], [52, 0], [97, 40]]), mine: new Map([[85, 100]]) });
+    expect(rows.map((r) => r.tick)).toEqual([97, 90, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80, 79, 78, 77, 76, 3]);
+    expect(rows.at(-1)).toEqual({ tick: 3, mine: 0, others: 500 });
     expect(rows.find((r) => r.tick === 85)).toEqual({ tick: 85, mine: 100, others: 200 });
   });
 });
